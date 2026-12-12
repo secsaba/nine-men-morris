@@ -118,15 +118,15 @@
 **Description:** Implement `chooseAiMove(state, difficulty)` in `src/engine/ai.ts` supporting Easy, Medium, and Hard levels using minimax with alpha-beta pruning, heuristic evaluation (material, mills, 2-in-a-row threats, mobility, blocked pieces), move ordering, and a time budget so Hard stays ≤ 1.5s.
 
 **Acceptance criteria:**
-- [ ] `chooseAiMove` always returns a legal `Move` across Placement, Moving, Flying, and Capture states for all 3 difficulties.
-- [ ] Medium and Hard immediately complete an available mill or take a winning capture when presented.
-- [ ] Hard completes move selection in ≤ 1500ms on representative mid-game and flying-phase positions.
-- [ ] Easy produces beatable, varied play rather than deterministic optimal play.
+- [x] `chooseAiMove` always returns a legal `Move` across Placement, Moving, Flying, and Capture states for all 3 difficulties.
+- [x] Medium and Hard immediately complete an available mill or take a winning capture when presented.
+- [x] Hard completes move selection in ≤ 1500ms on representative mid-game and flying-phase positions.
+- [x] Easy produces beatable, varied play rather than deterministic optimal play.
 
 **Verification:**
-- [ ] Tests pass: `npm test -- tests/ai.test.ts`
-- [ ] Build succeeds: `npm run typecheck && npm run lint && npm run build`
-- [ ] Manual check: Run `npm test -- --coverage` and verify ≥ 90% coverage across `src/engine/`.
+- [x] Tests pass: `npm test -- tests/ai.test.ts`
+- [x] Build succeeds: `npm run typecheck && npm run lint && npm run build`
+- [x] Manual check: Run `npm test -- --coverage` and verify ≥ 90% coverage across `src/engine/`.
 
 **Dependencies:** Task 4
 

@@ -42,11 +42,11 @@ Task 1 (Nix flake + Vite/TS/Vitest/ESLint scaffold)
 ### Phase 2: Pure Rules & AI Engine
 - [x] Task 3: Placement phase, mill detection, and protected-mill capture rules
 - [x] Task 4: Movement phase, Flying at 3 pieces, legal destinations, win and draw detection
-- [ ] Task 5: Machine AI opponent (Easy / Medium / Hard minimax with alpha-beta pruning)
+- [x] Task 5: Machine AI opponent (Easy / Medium / Hard minimax with alpha-beta pruning)
 
 ### Checkpoint: Engine Complete
-- [ ] All engine unit tests pass with ≥ 90% coverage on `src/engine/`
-- [ ] Hard AI completes moves within ≤ 1.5s on mid-game positions
+- [x] All engine unit tests pass with ≥ 90% coverage on `src/engine/`
+- [x] Hard AI completes moves within ≤ 1.5s on mid-game positions
 
 ### Phase 3: Aesthetic UI & Interactive Gameplay
 - [ ] Task 6: Minimalist SVG board, responsive layout, status header, and remaining/captured piece trays
