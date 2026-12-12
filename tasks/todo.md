@@ -212,14 +212,14 @@
 **Description:** Add `.github/workflows/deploy.yml` to run typecheck, lint, tests, and Vite build on pushes to `main` and deploy `dist/` to GitHub Pages, plus a concise `README.md` documenting Nix flake setup, local commands, and GitHub Pages deployment.
 
 **Acceptance criteria:**
-- [ ] `.github/workflows/deploy.yml` uses `actions/checkout`, `actions/setup-node` (Node 22), runs `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, and deploys `dist/` via `actions/upload-pages-artifact` + `actions/deploy-pages`.
-- [ ] `README.md` documents `nix develop`, local scripts, game rules, and enabling GitHub Pages (Source: GitHub Actions).
-- [ ] Production build (`npm run build`) succeeds with zero warnings/errors.
+- [x] `.github/workflows/deploy.yml` uses `actions/checkout`, `actions/setup-node` (Node 22), runs `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, and deploys `dist/` via `actions/upload-pages-artifact` + `actions/deploy-pages`.
+- [x] `README.md` documents `nix develop`, local scripts, game rules, and enabling GitHub Pages (Source: GitHub Actions).
+- [x] Production build (`npm run build`) succeeds with zero warnings/errors.
 
 **Verification:**
-- [ ] Tests pass: `npm test -- --coverage`
-- [ ] Build succeeds: `npm run typecheck && npm run lint && npm run build`
-- [ ] Manual check: Review `.github/workflows/deploy.yml` permissions (`pages: write`, `id-token: write`) and `README.md`.
+- [x] Tests pass: `npm test -- --coverage`
+- [x] Build succeeds: `npm run typecheck && npm run lint && npm run build`
+- [x] Manual check: Review `.github/workflows/deploy.yml` permissions (`pages: write`, `id-token: write`) and `README.md`.
 
 **Dependencies:** Task 7
 
@@ -232,6 +232,6 @@
 ---
 
 ## Checkpoint: Complete
-- [ ] All acceptance criteria in `SPEC.md` satisfied
-- [ ] `npm run typecheck && npm run lint && npm test -- --coverage && npm run build` passes cleanly
-- [ ] Ready for `/review` and `/ship`
+- [x] All acceptance criteria in `SPEC.md` satisfied
+- [x] `npm run typecheck && npm run lint && npm test -- --coverage && npm run build` passes cleanly
+- [x] Ready for `/review` and `/ship`

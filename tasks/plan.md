@@ -57,12 +57,12 @@ Task 1 (Nix flake + Vite/TS/Vitest/ESLint scaffold)
 - [x] Remaining/captured pieces, legal moves, and machine moves are visually clear and keyboard-accessible
 
 ### Phase 4: Deployment & Polish
-- [ ] Task 8: GitHub Actions Pages deployment workflow and README
+- [x] Task 8: GitHub Actions Pages deployment workflow and README
 
 ### Checkpoint: Complete
-- [ ] All acceptance criteria in `SPEC.md` met
-- [ ] `npm run typecheck && npm run lint && npm test && npm run build` passes cleanly
-- [ ] Ready for `/review` and `/ship`
+- [x] All acceptance criteria in `SPEC.md` met
+- [x] `npm run typecheck && npm run lint && npm test && npm run build` passes cleanly
+- [x] Ready for `/review` and `/ship`
 
 ## Risks and Mitigations
 
