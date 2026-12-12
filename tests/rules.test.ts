@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyMove,
+  canPlayerFly,
   countPiecesOnBoard,
   createInitialState,
+  getAllLegalMoves,
   getCapturableNodes,
+  getLegalDestinations,
   isInMill,
 } from '../src/engine/rules';
 import type { Cell, GameState, Player } from '../src/engine/types';
@@ -169,5 +172,221 @@ describe('Placement phase, mills, and captures', () => {
     expect(afterCapture.pendingCapture).toBe(false);
     expect(afterCapture.phase).toBe('moving');
     expect(afterCapture.currentPlayer).toBe('human');
+  });
+});
+
+describe('Movement phase, flying, win and draw detection', () => {
+  it('returns only adjacent empty destinations during normal movement', () => {
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human', // blocks 0 -> 1
+        4: 'human',
+        6: 'human',
+        8: 'machine',
+        9: 'machine',
+        10: 'machine',
+        12: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    expect(canPlayerFly(state, 'human')).toBe(false);
+    expect(getLegalDestinations(state, 0)).toEqual([7]);
+    expect(getLegalDestinations(state, 8)).toEqual([]); // opponent piece
+
+    const moved = applyMove(state, { type: 'move', from: 0, to: 7 });
+    expect(moved.board[0]).toBeNull();
+    expect(moved.board[7]).toBe('human');
+    expect(moved.currentPlayer).toBe('machine');
+    expect(moved.lastMove).toEqual({
+      player: 'human',
+      action: 'move',
+      from: 0,
+      to: 7,
+      captured: null,
+    });
+
+    // Rejects non-adjacent move when player has > 3 pieces
+    expect(() => applyMove(state, { type: 'move', from: 0, to: 16 })).toThrow();
+  });
+
+  it('allows flying to any empty intersection when a player has exactly 3 pieces', () => {
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        4: 'human',
+        6: 'human',
+        8: 'machine',
+        9: 'machine',
+        10: 'machine',
+        12: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    expect(canPlayerFly(state, 'human')).toBe(true);
+    const destinations = getLegalDestinations(state, 0);
+    expect(destinations).toHaveLength(17); // 24 - 7 occupied
+    expect(destinations).toContain(16);
+
+    const flown = applyMove(state, { type: 'move', from: 0, to: 16 });
+    expect(flown.board[0]).toBeNull();
+    expect(flown.board[16]).toBe('human');
+    expect(flown.lastMove?.action).toBe('fly');
+  });
+
+  it('triggers capture when sliding into a mill and declares win when opponent drops to 2 pieces', () => {
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        3: 'human', // can slide 3 -> 2 to form mill [0,1,2]
+        5: 'human',
+        8: 'machine',
+        10: 'machine',
+        12: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    const withMill = applyMove(state, { type: 'move', from: 3, to: 2 });
+    expect(withMill.pendingCapture).toBe(true);
+    expect(withMill.currentPlayer).toBe('human');
+
+    const won = applyMove(withMill, { type: 'capture', target: 8 });
+    expect(won.phase).toBe('gameOver');
+    expect(won.result).toEqual({
+      kind: 'win',
+      winner: 'human',
+      reason: 'insufficient-pieces',
+    });
+    expect(getAllLegalMoves(won)).toEqual([]);
+  });
+
+  it('declares win when the next player has zero legal moves', () => {
+    // Machine has 4 pieces completely boxed in on corners/midpoints:
+    // 0 (neighbors 1,7 occupied), 2 (neighbors 1,3 occupied), 4 (neighbors 3,5 occupied), 6 (neighbors 5,7 occupied)
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'machine',
+        2: 'machine',
+        4: 'machine',
+        6: 'machine',
+        1: 'human',
+        3: 'human',
+        5: 'human',
+        15: 'human', // slides 15 -> 7 to seal machine's last escape
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    const sealed = applyMove(state, { type: 'move', from: 15, to: 7 });
+    expect(sealed.phase).toBe('gameOver');
+    expect(sealed.result).toEqual({
+      kind: 'win',
+      winner: 'human',
+      reason: 'no-legal-moves',
+    });
+  });
+
+  it('declares a draw on threefold position repetition', () => {
+    let state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        4: 'human',
+        16: 'human',
+        20: 'human',
+        2: 'machine',
+        6: 'machine',
+        18: 'machine',
+        22: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    // Repeat back-and-forth cycle: (0->1, 2->3, 1->0, 3->2)
+    for (let cycle = 0; cycle < 3; cycle++) {
+      state = applyMove(state, { type: 'move', from: 0, to: 1 });
+      if (state.phase === 'gameOver') break;
+      state = applyMove(state, { type: 'move', from: 2, to: 3 });
+      if (state.phase === 'gameOver') break;
+      state = applyMove(state, { type: 'move', from: 1, to: 0 });
+      if (state.phase === 'gameOver') break;
+      state = applyMove(state, { type: 'move', from: 3, to: 2 });
+      if (state.phase === 'gameOver') break;
+    }
+
+    expect(state.phase).toBe('gameOver');
+    expect(state.result).toEqual({
+      kind: 'draw',
+      reason: 'threefold-repetition',
+    });
+  });
+
+  it('declares a draw after 50 consecutive half-moves without a capture in moving phase', () => {
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        4: 'human',
+        16: 'human',
+        20: 'human',
+        2: 'machine',
+        6: 'machine',
+        18: 'machine',
+        22: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+      halfMovesSinceCapture: 49,
+    };
+
+    const drawn = applyMove(state, { type: 'move', from: 0, to: 1 });
+    expect(drawn.phase).toBe('gameOver');
+    expect(drawn.result).toEqual({
+      kind: 'draw',
+      reason: 'fifty-move-rule',
+    });
+  });
+
+  it('enumerates all legal moves accurately across placing, moving, and pendingCapture states', () => {
+    const initial = createInitialState();
+    expect(getAllLegalMoves(initial)).toHaveLength(24);
+
+    const movingState: GameState = {
+      ...initial,
+      board: makeBoard({
+        0: 'human',
+        4: 'human',
+        16: 'human',
+        20: 'human',
+        2: 'machine',
+        6: 'machine',
+        18: 'machine',
+        22: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+    // Each of the 4 human corner pieces has 2 empty neighbors => 8 legal moves
+    expect(getAllLegalMoves(movingState)).toHaveLength(8);
   });
 });

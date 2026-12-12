@@ -93,15 +93,15 @@
 **Description:** Extend `src/engine/rules.ts` with `getLegalDestinations(state, from)`, slide/fly move execution, `getAllLegalMoves(state)`, win detection (opponent reduced to 2 pieces post-placement or opponent has zero legal moves), and draw detection (threefold position repetition and 50 consecutive half-moves without a capture).
 
 **Acceptance criteria:**
-- [ ] `getLegalDestinations` returns adjacent empty nodes when the player has > 3 pieces and *all* empty nodes when the player has exactly 3 pieces (Flying).
-- [ ] Sliding/flying into a mill triggers `pendingCapture = true`; moving out of a mill and back in on a later turn triggers a new capture.
-- [ ] Game ends with the correct winner when a player drops to 2 pieces (after placement) or has no legal moves at the start of their turn (including immediately upon entering `'moving'`).
-- [ ] Game ends in a draw on threefold repetition or 50 half-moves without a capture in `'moving'` phase.
+- [x] `getLegalDestinations` returns adjacent empty nodes when the player has > 3 pieces and *all* empty nodes when the player has exactly 3 pieces (Flying).
+- [x] Sliding/flying into a mill triggers `pendingCapture = true`; moving out of a mill and back in on a later turn triggers a new capture.
+- [x] Game ends with the correct winner when a player drops to 2 pieces (after placement) or has no legal moves at the start of their turn (including immediately upon entering `'moving'`).
+- [x] Game ends in a draw on threefold repetition or 50 half-moves without a capture in `'moving'` phase.
 
 **Verification:**
-- [ ] Tests pass: `npm test -- tests/rules.test.ts`
-- [ ] Build succeeds: `npm run typecheck && npm run lint`
-- [ ] Manual check: Verify `npm test -- --coverage` shows ≥ 90% coverage on `src/engine/rules.ts`.
+- [x] Tests pass: `npm test -- tests/rules.test.ts`
+- [x] Build succeeds: `npm run typecheck && npm run lint`
+- [x] Manual check: Verify `npm test -- --coverage` shows ≥ 90% coverage on `src/engine/rules.ts`.
 
 **Dependencies:** Task 3
 
