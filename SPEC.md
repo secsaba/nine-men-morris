@@ -206,11 +206,18 @@ export function getLegalDestinations(state: GameState, from: NodeId): readonly N
 
 ## Out of Scope (Deferred)
 
+### V2 Features
 - **Choice of who goes first** (Human always moves first in V1) — deferred to V2 to keep V1 controls minimal.
 - **Undo move & move history notation** — deferred to V2.
 - **Local 2-player (Pass & Play) mode** — deferred to V2.
 - **Online multiplayer / matchmaking / leaderboards** — requires backend infrastructure; incompatible with pure static GitHub Pages.
 - **Sound effects & custom board themes** — polish deferred to V2.
+
+### Post-Launch Engineering Polish
+- **Offload Hard AI to a Vite Web Worker** — keeps the main thread completely responsive during the ~900ms Hard search.
+- **Clear stale `pendingNodeFocus` in `src/ui/renderer.ts`** — prevent board focus restoration when `phase === 'gameOver'` or when the user focuses a header control during a Machine turn.
+- **Add DOM unit tests (`tests/renderer.test.ts` with `happy-dom`)** — automated coverage for keyboard navigation, `aria-live` status updates, and focus restoration.
+- **Security & toolchain hardening** — pin GitHub Actions in `.github/workflows/deploy.yml` to immutable commit SHAs, add a production `<meta>` CSP in `index.html`, and bump `flake.nix` from `nixos-24.11` to a newer `nixpkgs` release.
 
 ---
 
