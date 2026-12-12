@@ -208,135 +208,122 @@ function finalizeTurn(
   };
 }
 
-export function applyMove(state: GameState, move: Move): GameState {
-  if (state.phase === 'gameOver') {
-    throw new Error('Cannot apply move: game is already over');
+function applyCaptureMove(state: GameState, target: NodeId): GameState {
+  if (!state.pendingCapture) {
+    throw new Error('No capture is currently pending');
+  }
+  const capturable = getCapturableNodes(state);
+  if (!capturable.includes(target)) {
+    throw new Error(`Node ${target} cannot be captured`);
   }
 
-  if (move.type === 'capture') {
-    if (!state.pendingCapture) {
-      throw new Error('No capture is currently pending');
-    }
-    const capturable = getCapturableNodes(state);
-    if (!capturable.includes(move.target)) {
-      throw new Error(`Node ${move.target} cannot be captured`);
-    }
+  const nextBoard = [...state.board];
+  nextBoard[target] = null;
 
-    const nextBoard = [...state.board];
-    nextBoard[move.target] = null;
+  const nextCaptured: Record<Player, number> = {
+    ...state.captured,
+    [state.currentPlayer]: state.captured[state.currentPlayer] + 1,
+  };
+  const nextPlayer = getOpponent(state.currentPlayer);
+  const nextPhase = nextPhaseAfterTurn(state.unplaced);
+  const nextLastMove: LastMove | null = state.lastMove
+    ? { ...state.lastMove, captured: target }
+    : null;
 
-    const nextCaptured: Record<Player, number> = {
-      ...state.captured,
-      [state.currentPlayer]: state.captured[state.currentPlayer] + 1,
+  return finalizeTurn(
+    {
+      ...state,
+      board: nextBoard,
+      captured: nextCaptured,
+      halfMovesSinceCapture: 0,
+      lastMove: nextLastMove,
+    },
+    nextPlayer,
+    nextPhase,
+    true,
+  );
+}
+
+function applyPlaceMove(state: GameState, to: NodeId): GameState {
+  if (state.phase !== 'placing') {
+    throw new Error('Cannot place a piece outside the placing phase');
+  }
+  if (!isValidNode(to)) {
+    throw new Error(`Invalid node index: ${to}`);
+  }
+  if (state.board[to] !== null) {
+    throw new Error(`Node ${to} is already occupied`);
+  }
+  if (state.unplaced[state.currentPlayer] <= 0) {
+    throw new Error(`Player ${state.currentPlayer} has no unplaced pieces remaining`);
+  }
+
+  const nextBoard = [...state.board];
+  nextBoard[to] = state.currentPlayer;
+
+  const nextUnplaced: Record<Player, number> = {
+    ...state.unplaced,
+    [state.currentPlayer]: state.unplaced[state.currentPlayer] - 1,
+  };
+
+  const formedMill = isInMill(nextBoard, to, state.currentPlayer);
+  const opponentHasPieces = countPiecesOnBoard(nextBoard, getOpponent(state.currentPlayer)) > 0;
+  const lastMove: LastMove = {
+    player: state.currentPlayer,
+    action: 'place',
+    from: null,
+    to,
+    captured: null,
+  };
+
+  if (formedMill && opponentHasPieces) {
+    return {
+      ...state,
+      board: nextBoard,
+      pendingCapture: true,
+      unplaced: nextUnplaced,
+      lastMove,
     };
-    const nextPlayer = getOpponent(state.currentPlayer);
-    const nextPhase = nextPhaseAfterTurn(state.unplaced);
-    const nextLastMove: LastMove | null = state.lastMove
-      ? { ...state.lastMove, captured: move.target }
-      : null;
-
-    return finalizeTurn(
-      {
-        ...state,
-        board: nextBoard,
-        captured: nextCaptured,
-        halfMovesSinceCapture: 0,
-        lastMove: nextLastMove,
-      },
-      nextPlayer,
-      nextPhase,
-      true,
-    );
   }
 
-  if (state.pendingCapture) {
-    throw new Error('Must complete pending capture before placing or moving');
-  }
+  return finalizeTurn(
+    {
+      ...state,
+      board: nextBoard,
+      unplaced: nextUnplaced,
+      lastMove,
+    },
+    getOpponent(state.currentPlayer),
+    nextPhaseAfterTurn(nextUnplaced),
+    false,
+  );
+}
 
-  if (move.type === 'place') {
-    if (state.phase !== 'placing') {
-      throw new Error('Cannot place a piece outside the placing phase');
-    }
-    if (!isValidNode(move.to)) {
-      throw new Error(`Invalid node index: ${move.to}`);
-    }
-    if (state.board[move.to] !== null) {
-      throw new Error(`Node ${move.to} is already occupied`);
-    }
-    if (state.unplaced[state.currentPlayer] <= 0) {
-      throw new Error(`Player ${state.currentPlayer} has no unplaced pieces remaining`);
-    }
-
-    const nextBoard = [...state.board];
-    nextBoard[move.to] = state.currentPlayer;
-
-    const nextUnplaced: Record<Player, number> = {
-      ...state.unplaced,
-      [state.currentPlayer]: state.unplaced[state.currentPlayer] - 1,
-    };
-
-    const formedMill = isInMill(nextBoard, move.to, state.currentPlayer);
-    const opponentHasPieces = countPiecesOnBoard(nextBoard, getOpponent(state.currentPlayer)) > 0;
-    const pendingCapture = formedMill && opponentHasPieces;
-
-    const lastMove: LastMove = {
-      player: state.currentPlayer,
-      action: 'place',
-      from: null,
-      to: move.to,
-      captured: null,
-    };
-
-    if (pendingCapture) {
-      return {
-        ...state,
-        board: nextBoard,
-        pendingCapture: true,
-        unplaced: nextUnplaced,
-        lastMove,
-      };
-    }
-
-    return finalizeTurn(
-      {
-        ...state,
-        board: nextBoard,
-        unplaced: nextUnplaced,
-        lastMove,
-      },
-      getOpponent(state.currentPlayer),
-      nextPhaseAfterTurn(nextUnplaced),
-      false,
-    );
-  }
-
-  // Movement / Flying move
+function applySlideMove(state: GameState, from: NodeId, to: NodeId): GameState {
   if (state.phase !== 'moving') {
     throw new Error('Cannot move a piece outside the moving phase');
   }
-  const legalDestinations = getLegalDestinations(state, move.from);
-  if (!legalDestinations.includes(move.to)) {
-    throw new Error(`Illegal move from ${move.from} to ${move.to}`);
+  const legalDestinations = getLegalDestinations(state, from);
+  if (!legalDestinations.includes(to)) {
+    throw new Error(`Illegal move from ${from} to ${to}`);
   }
 
   const isFly = canPlayerFly(state, state.currentPlayer);
   const nextBoard = [...state.board];
-  nextBoard[move.from] = null;
-  nextBoard[move.to] = state.currentPlayer;
+  nextBoard[from] = null;
+  nextBoard[to] = state.currentPlayer;
 
-  const formedMill = isInMill(nextBoard, move.to, state.currentPlayer);
+  const formedMill = isInMill(nextBoard, to, state.currentPlayer);
   const opponentHasPieces = countPiecesOnBoard(nextBoard, getOpponent(state.currentPlayer)) > 0;
-  const pendingCapture = formedMill && opponentHasPieces;
-
   const lastMove: LastMove = {
     player: state.currentPlayer,
     action: isFly ? 'fly' : 'move',
-    from: move.from,
-    to: move.to,
+    from,
+    to,
     captured: null,
   };
 
-  if (pendingCapture) {
+  if (formedMill && opponentHasPieces) {
     return {
       ...state,
       board: nextBoard,
@@ -356,4 +343,20 @@ export function applyMove(state: GameState, move: Move): GameState {
     'moving',
     false,
   );
+}
+
+export function applyMove(state: GameState, move: Move): GameState {
+  if (state.phase === 'gameOver') {
+    throw new Error('Cannot apply move: game is already over');
+  }
+  if (move.type === 'capture') {
+    return applyCaptureMove(state, move.target);
+  }
+  if (state.pendingCapture) {
+    throw new Error('Must complete pending capture before placing or moving');
+  }
+  if (move.type === 'place') {
+    return applyPlaceMove(state, move.to);
+  }
+  return applySlideMove(state, move.from, move.to);
 }

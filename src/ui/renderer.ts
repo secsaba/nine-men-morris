@@ -1,6 +1,6 @@
 import { ALL_NODES, BOARD_SEGMENTS, NODE_COORDS, NODE_LABELS } from '../engine/board';
 import { canPlayerFly, countPiecesOnBoard } from '../engine/rules';
-import type { Difficulty, GameState, NodeId, Player } from '../engine/types';
+import type { Cell, Difficulty, GameState, LastMove, NodeId, Player } from '../engine/types';
 
 export interface ViewState {
   readonly game: GameState;
@@ -62,14 +62,15 @@ function getStatusText(view: ViewState): {
   }
 
   if (isMachineThinking || game.currentPlayer === 'machine') {
+    let hint = 'Moving phase';
+    if (game.phase === 'placing') {
+      hint = 'Placing phase';
+    } else if (canPlayerFly(game, 'machine')) {
+      hint = 'Machine can fly';
+    }
     return {
       primary: 'Machine is thinking…',
-      hint:
-        game.phase === 'placing'
-          ? 'Placing phase'
-          : canPlayerFly(game, 'machine')
-            ? 'Machine can fly'
-            : 'Moving phase',
+      hint,
       dotClass: 'status-dot--machine',
     };
   }
@@ -128,6 +129,28 @@ function renderTrayStones(count: number, stoneClass: string, emptyLabel: string)
   return container;
 }
 
+function createTraySection(
+  label: string,
+  count: number,
+  stoneClass: string,
+  emptyLabel: string,
+): HTMLElement {
+  const section = document.createElement('div');
+  section.className = 'tray-section';
+
+  const labelRow = document.createElement('div');
+  labelRow.className = 'tray-label-row';
+  const titleEl = document.createElement('span');
+  titleEl.textContent = label;
+  const countEl = document.createElement('span');
+  countEl.className = 'tray-count';
+  countEl.textContent = String(count);
+  labelRow.append(titleEl, countEl);
+
+  section.append(labelRow, renderTrayStones(count, stoneClass, emptyLabel));
+  return section;
+}
+
 function renderPlayerPanel(view: ViewState, player: Player): HTMLElement {
   const { game } = view;
   const isHuman = player === 'human';
@@ -140,7 +163,6 @@ function renderPlayerPanel(view: ViewState, player: Player): HTMLElement {
   panel.className = `player-panel player-panel--${player}${isActive ? ' player-panel--active' : ''}`;
   panel.setAttribute('aria-label', isHuman ? 'Your pieces' : 'Machine pieces');
 
-  // Header
   const header = document.createElement('div');
   header.className = 'player-header';
 
@@ -158,51 +180,22 @@ function renderPlayerPanel(view: ViewState, player: Player): HTMLElement {
   badge.textContent = isActive ? 'Turn' : 'Wait';
 
   header.append(identity, badge);
-  panel.appendChild(header);
-
-  // Remaining to place
-  const remainingSection = document.createElement('div');
-  remainingSection.className = 'tray-section';
-  const remLabel = document.createElement('div');
-  remLabel.className = 'tray-label-row';
-  const remTitle = document.createElement('span');
-  remTitle.textContent = 'To Place';
-  const remCount = document.createElement('span');
-  remCount.className = 'tray-count';
-  remCount.textContent = String(remainingToPlace);
-  remLabel.append(remTitle, remCount);
-  remainingSection.append(
-    remLabel,
-    renderTrayStones(
+  panel.append(
+    header,
+    createTraySection(
+      'To Place',
       remainingToPlace,
       isHuman ? 'mini-stone--human' : 'mini-stone--machine',
       'All placed',
     ),
-  );
-  panel.appendChild(remainingSection);
-
-  // Taken / captured pieces (opponent's stones captured by this player)
-  const takenSection = document.createElement('div');
-  takenSection.className = 'tray-section';
-  const takenLabel = document.createElement('div');
-  takenLabel.className = 'tray-label-row';
-  const takenTitle = document.createElement('span');
-  takenTitle.textContent = 'Taken';
-  const takenCountEl = document.createElement('span');
-  takenCountEl.className = 'tray-count';
-  takenCountEl.textContent = String(takenCount);
-  takenLabel.append(takenTitle, takenCountEl);
-  takenSection.append(
-    takenLabel,
-    renderTrayStones(
+    createTraySection(
+      'Taken',
       takenCount,
       isHuman ? 'mini-stone--machine mini-stone--taken' : 'mini-stone--human mini-stone--taken',
       'None yet',
     ),
   );
-  panel.appendChild(takenSection);
 
-  // On-board count
   const stat = document.createElement('div');
   stat.className = 'panel-stat';
   const flyingNote = canPlayerFly(game, player) ? ' (Flying)' : '';
@@ -228,6 +221,65 @@ function isNodeInteractive(view: ViewState, node: NodeId): boolean {
     return game.board[node] === null;
   }
   return game.board[node] === 'human' || legalDestinations.includes(node);
+}
+
+function renderMachineMoveMarkers(lastMove: LastMove, board: readonly Cell[]): SVGGElement {
+  const markerGroup = svgEl('g', { 'aria-hidden': 'true' });
+
+  if (lastMove.from !== null) {
+    const fromPt = NODE_COORDS[lastMove.from]!;
+    const toPt = NODE_COORDS[lastMove.to]!;
+    markerGroup.appendChild(
+      svgEl('line', {
+        x1: fromPt.x,
+        y1: fromPt.y,
+        x2: toPt.x,
+        y2: toPt.y,
+        class: 'machine-move-trail',
+      }),
+    );
+    markerGroup.appendChild(
+      svgEl('circle', {
+        cx: fromPt.x,
+        cy: fromPt.y,
+        r: 16,
+        class: 'machine-move-origin',
+      }),
+    );
+  }
+
+  if (lastMove.captured !== null && board[lastMove.captured] === null) {
+    const capPt = NODE_COORDS[lastMove.captured]!;
+    markerGroup.appendChild(
+      svgEl('circle', {
+        cx: capPt.x,
+        cy: capPt.y,
+        r: 17,
+        class: 'machine-capture-ring',
+      }),
+    );
+    const offset = 7;
+    markerGroup.appendChild(
+      svgEl('line', {
+        x1: capPt.x - offset,
+        y1: capPt.y - offset,
+        x2: capPt.x + offset,
+        y2: capPt.y + offset,
+        class: 'machine-capture-mark',
+      }),
+    );
+    markerGroup.appendChild(
+      svgEl('line', {
+        x1: capPt.x + offset,
+        y1: capPt.y - offset,
+        x2: capPt.x - offset,
+        y2: capPt.y + offset,
+        class: 'machine-capture-mark',
+      }),
+    );
+  }
+
+  return markerGroup;
 }
 
 function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): SVGSVGElement {
@@ -259,59 +311,7 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
   // 2. Machine last-move trail & origin/capture markers (rendered beneath pieces)
   const lastMove = game.lastMove;
   if (lastMove !== null && lastMove.player === 'machine') {
-    const markerGroup = svgEl('g', { 'aria-hidden': 'true' });
-    if (lastMove.from !== null) {
-      const fromPt = NODE_COORDS[lastMove.from]!;
-      const toPt = NODE_COORDS[lastMove.to]!;
-      markerGroup.appendChild(
-        svgEl('line', {
-          x1: fromPt.x,
-          y1: fromPt.y,
-          x2: toPt.x,
-          y2: toPt.y,
-          class: 'machine-move-trail',
-        }),
-      );
-      markerGroup.appendChild(
-        svgEl('circle', {
-          cx: fromPt.x,
-          cy: fromPt.y,
-          r: 16,
-          class: 'machine-move-origin',
-        }),
-      );
-    }
-    if (lastMove.captured !== null && game.board[lastMove.captured] === null) {
-      const capPt = NODE_COORDS[lastMove.captured]!;
-      markerGroup.appendChild(
-        svgEl('circle', {
-          cx: capPt.x,
-          cy: capPt.y,
-          r: 17,
-          class: 'machine-capture-ring',
-        }),
-      );
-      const d = 7;
-      markerGroup.appendChild(
-        svgEl('line', {
-          x1: capPt.x - d,
-          y1: capPt.y - d,
-          x2: capPt.x + d,
-          y2: capPt.y + d,
-          class: 'machine-capture-mark',
-        }),
-      );
-      markerGroup.appendChild(
-        svgEl('line', {
-          x1: capPt.x + d,
-          y1: capPt.y - d,
-          x2: capPt.x - d,
-          y2: capPt.y + d,
-          class: 'machine-capture-mark',
-        }),
-      );
-    }
-    svg.appendChild(markerGroup);
+    svg.appendChild(renderMachineMoveMarkers(lastMove, game.board));
   }
 
   // 3. Intersections & pieces

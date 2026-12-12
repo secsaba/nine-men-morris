@@ -1,4 +1,4 @@
-import { ADJACENCY, ALL_NODES, MILLS, MILLS_BY_NODE } from './board';
+import { ADJACENCY, ALL_NODES, MILLS, MILLS_BY_NODE, type Mill } from './board';
 import { applyMove, countPiecesOnBoard, getAllLegalMoves, getOpponent, isInMill } from './rules';
 import type { Cell, Difficulty, GameState, Move, NodeId, Player } from './types';
 
@@ -17,6 +17,19 @@ const NODE_WEIGHT: readonly number[] = ALL_NODES.map((node) => {
   return 1;
 });
 
+function analyzeMillLine(
+  board: readonly Cell[],
+  [a, b, c]: Mill,
+  player: Player,
+): { readonly own: number; readonly empty: number } {
+  const ca = board[a];
+  const cb = board[b];
+  const cc = board[c];
+  const own = (ca === player ? 1 : 0) + (cb === player ? 1 : 0) + (cc === player ? 1 : 0);
+  const empty = (ca === null ? 1 : 0) + (cb === null ? 1 : 0) + (cc === null ? 1 : 0);
+  return { own, empty };
+}
+
 function countMillsAndThreats(
   board: readonly Cell[],
   player: Player,
@@ -24,12 +37,8 @@ function countMillsAndThreats(
   let mills = 0;
   let twoInRow = 0;
 
-  for (const [a, b, c] of MILLS) {
-    const ca = board[a];
-    const cb = board[b];
-    const cc = board[c];
-    const own = (ca === player ? 1 : 0) + (cb === player ? 1 : 0) + (cc === player ? 1 : 0);
-    const empty = (ca === null ? 1 : 0) + (cb === null ? 1 : 0) + (cc === null ? 1 : 0);
+  for (const mill of MILLS) {
+    const { own, empty } = analyzeMillLine(board, mill, player);
     if (own === 3) {
       mills += 1;
     } else if (own === 2 && empty === 1) {
@@ -127,12 +136,8 @@ function wouldFormMill(
 
 function isPartOfTwoInRow(board: readonly Cell[], node: NodeId, player: Player): boolean {
   const mills = MILLS_BY_NODE[node] ?? [];
-  return mills.some(([a, b, c]) => {
-    const ca = board[a];
-    const cb = board[b];
-    const cc = board[c];
-    const own = (ca === player ? 1 : 0) + (cb === player ? 1 : 0) + (cc === player ? 1 : 0);
-    const empty = (ca === null ? 1 : 0) + (cb === null ? 1 : 0) + (cc === null ? 1 : 0);
+  return mills.some((mill) => {
+    const { own, empty } = analyzeMillLine(board, mill, player);
     return own === 2 && empty === 1;
   });
 }
@@ -163,7 +168,10 @@ function scoreMoveForOrdering(state: GameState, move: Move): number {
 }
 
 function orderMoves(state: GameState, moves: readonly Move[]): Move[] {
-  return [...moves].sort((a, b) => scoreMoveForOrdering(state, b) - scoreMoveForOrdering(state, a));
+  return moves
+    .map((move) => ({ move, score: scoreMoveForOrdering(state, move) }))
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.move);
 }
 
 function alphaBeta(
