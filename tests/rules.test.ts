@@ -389,4 +389,37 @@ describe('Movement phase, flying, win and draw detection', () => {
     // Each of the 4 human corner pieces has 2 empty neighbors => 8 legal moves
     expect(getAllLegalMoves(movingState)).toHaveLength(8);
   });
+
+  it('triggers a new capture when sliding out of an existing mill and back in on a later turn', () => {
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        2: 'human', // existing mill [0,1,2]
+        6: 'human',
+        10: 'machine',
+        12: 'machine',
+        14: 'machine',
+        20: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    // Human opens the mill: 2 -> 3
+    const opened = applyMove(state, { type: 'move', from: 2, to: 3 });
+    expect(opened.pendingCapture).toBe(false);
+    expect(opened.currentPlayer).toBe('machine');
+
+    // Machine makes a non-interfering move: 20 -> 21
+    const afterMachine = applyMove(opened, { type: 'move', from: 20, to: 21 });
+    expect(afterMachine.currentPlayer).toBe('human');
+
+    // Human closes the mill again: 3 -> 2 -> triggers a fresh capture
+    const reclosed = applyMove(afterMachine, { type: 'move', from: 3, to: 2 });
+    expect(reclosed.pendingCapture).toBe(true);
+    expect(reclosed.currentPlayer).toBe('human');
+  });
 });

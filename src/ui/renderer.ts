@@ -165,7 +165,12 @@ function renderPlayerPanel(view: ViewState, player: Player): HTMLElement {
   remainingSection.className = 'tray-section';
   const remLabel = document.createElement('div');
   remLabel.className = 'tray-label-row';
-  remLabel.innerHTML = `<span>To Place</span><span class="tray-count">${remainingToPlace}</span>`;
+  const remTitle = document.createElement('span');
+  remTitle.textContent = 'To Place';
+  const remCount = document.createElement('span');
+  remCount.className = 'tray-count';
+  remCount.textContent = String(remainingToPlace);
+  remLabel.append(remTitle, remCount);
   remainingSection.append(
     remLabel,
     renderTrayStones(
@@ -181,7 +186,12 @@ function renderPlayerPanel(view: ViewState, player: Player): HTMLElement {
   takenSection.className = 'tray-section';
   const takenLabel = document.createElement('div');
   takenLabel.className = 'tray-label-row';
-  takenLabel.innerHTML = `<span>Taken</span><span class="tray-count">${takenCount}</span>`;
+  const takenTitle = document.createElement('span');
+  takenTitle.textContent = 'Taken';
+  const takenCountEl = document.createElement('span');
+  takenCountEl.className = 'tray-count';
+  takenCountEl.textContent = String(takenCount);
+  takenLabel.append(takenTitle, takenCountEl);
   takenSection.append(
     takenLabel,
     renderTrayStones(
@@ -196,7 +206,11 @@ function renderPlayerPanel(view: ViewState, player: Player): HTMLElement {
   const stat = document.createElement('div');
   stat.className = 'panel-stat';
   const flyingNote = canPlayerFly(game, player) ? ' (Flying)' : '';
-  stat.innerHTML = `<span>On board</span><strong>${onBoard}${flyingNote}</strong>`;
+  const statLabel = document.createElement('span');
+  statLabel.textContent = 'On board';
+  const statValue = document.createElement('strong');
+  statValue.textContent = `${onBoard}${flyingNote}`;
+  stat.append(statLabel, statValue);
   panel.appendChild(stat);
 
   return panel;
@@ -457,7 +471,38 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
   return svg;
 }
 
+function captureFocusSelector(root: HTMLElement): string | null {
+  const active = document.activeElement;
+  if (!(active instanceof Element) || !root.contains(active)) {
+    return null;
+  }
+  const nodeAttr = active.getAttribute('data-node');
+  if (nodeAttr !== null) {
+    return `[data-node="${nodeAttr}"]`;
+  }
+  const diffAttr = active.getAttribute('data-difficulty');
+  if (diffAttr !== null) {
+    return `[data-difficulty="${diffAttr}"]`;
+  }
+  const actionAttr = active.getAttribute('data-action');
+  if (actionAttr !== null) {
+    return `[data-action="${actionAttr}"]`;
+  }
+  return null;
+}
+
+function createLegendItem(swatchClass: string, text: string): HTMLElement {
+  const item = document.createElement('span');
+  item.className = 'legend-item';
+  const swatch = document.createElement('span');
+  swatch.className = `legend-swatch ${swatchClass}`;
+  swatch.setAttribute('aria-hidden', 'true');
+  item.append(swatch, document.createTextNode(text));
+  return item;
+}
+
 export function renderApp(root: HTMLElement, view: ViewState, callbacks: RendererCallbacks): void {
+  const focusSelector = captureFocusSelector(root);
   root.replaceChildren();
 
   // Top bar
@@ -492,6 +537,7 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
     btn.type = 'button';
     btn.className = 'diff-btn';
     btn.textContent = level.label;
+    btn.setAttribute('data-difficulty', level.id);
     btn.setAttribute('aria-pressed', String(view.difficulty === level.id));
     btn.addEventListener('click', () => callbacks.onDifficultyChange(level.id));
     diffGroup.appendChild(btn);
@@ -501,7 +547,8 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   newGameBtn.type = 'button';
   newGameBtn.className = 'new-game-btn';
   newGameBtn.textContent = 'New Game';
-  newGameBtn.addEventListener('click', callbacks.onNewGame);
+  newGameBtn.setAttribute('data-action', 'new-game');
+  newGameBtn.addEventListener('click', () => callbacks.onNewGame());
 
   controls.append(diffGroup, newGameBtn);
   topBar.append(titleGroup, controls);
@@ -542,12 +589,26 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   // Compact legend
   const legend = document.createElement('footer');
   legend.className = 'legend';
-  legend.innerHTML = `
-    <span class="legend-item"><span class="legend-swatch legend-swatch--selected"></span>Selected piece</span>
-    <span class="legend-item"><span class="legend-swatch legend-swatch--legal"></span>Possible moves</span>
-    <span class="legend-item"><span class="legend-swatch legend-swatch--machine"></span>Machine's last move</span>
-    <span class="legend-item"><span class="legend-swatch legend-swatch--capture"></span>Capturable / taken</span>
-  `;
+  legend.append(
+    createLegendItem('legend-swatch--selected', 'Selected piece'),
+    createLegendItem('legend-swatch--legal', 'Possible moves'),
+    createLegendItem('legend-swatch--machine', "Machine's last move"),
+    createLegendItem('legend-swatch--capture', 'Capturable / taken'),
+  );
 
   root.append(topBar, banner, arena, legend);
+
+  if (focusSelector !== null) {
+    const target = root.querySelector(focusSelector);
+    if (target instanceof HTMLElement || target instanceof SVGElement) {
+      if (target.getAttribute('tabindex') !== '-1') {
+        target.focus();
+      } else {
+        const fallback = root.querySelector<HTMLElement | SVGElement>(
+          '.node-group--interactive[tabindex="0"]',
+        );
+        fallback?.focus();
+      }
+    }
+  }
 }
