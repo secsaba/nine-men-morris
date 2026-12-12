@@ -50,11 +50,11 @@ Task 1 (Nix flake + Vite/TS/Vitest/ESLint scaffold)
 
 ### Phase 3: Aesthetic UI & Interactive Gameplay
 - [x] Task 6: Minimalist SVG board, responsive layout, status header, and remaining/captured piece trays
-- [ ] Task 7: Interactive game controller, legal-move highlighting, capture prompts, and machine last-move indicators
+- [x] Task 7: Interactive game controller, legal-move highlighting, capture prompts, and machine last-move indicators
 
 ### Checkpoint: Playable Game
-- [ ] Full game playable end-to-end in browser (Placement → Movement → Flying → Win/Draw)
-- [ ] Remaining/captured pieces, legal moves, and machine moves are visually clear and keyboard-accessible
+- [x] Full game playable end-to-end in browser (Placement → Movement → Flying → Win/Draw)
+- [x] Remaining/captured pieces, legal moves, and machine moves are visually clear and keyboard-accessible
 
 ### Phase 4: Deployment & Polish
 - [ ] Task 8: GitHub Actions Pages deployment workflow and README

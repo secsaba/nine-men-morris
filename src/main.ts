@@ -1,27 +1,24 @@
 import './styles/main.css';
-import { createInitialState } from './engine/rules';
+import { GameController } from './ui/controller';
 import { renderApp } from './ui/renderer';
 
-export function bootstrap(root: HTMLElement | null): void {
+export function bootstrap(root: HTMLElement | null): GameController | null {
   if (!root) {
-    return;
+    return null;
   }
-  renderApp(
-    root,
-    {
-      game: createInitialState(),
-      difficulty: 'medium',
-      selectedNode: null,
-      legalDestinations: [],
-      capturableNodes: [],
-      isMachineThinking: false,
+
+  let controller: GameController | null = null;
+  controller = new GameController({
+    onRender: (view) => {
+      renderApp(root, view, {
+        onNodeSelect: (node) => controller?.selectNode(node),
+        onDifficultyChange: (difficulty) => controller?.setDifficulty(difficulty),
+        onNewGame: () => controller?.newGame(),
+      });
     },
-    {
-      onNodeSelect: () => {},
-      onDifficultyChange: () => {},
-      onNewGame: () => {},
-    },
-  );
+  });
+
+  return controller;
 }
 
 if (typeof document !== 'undefined') {

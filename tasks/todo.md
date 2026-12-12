@@ -177,16 +177,16 @@
 **Description:** Implement `src/ui/controller.ts` and enhance `src/ui/renderer.ts` + `src/styles/main.css` to handle full human interaction (click & keyboard), highlight all legal destination intersections when selecting a piece in Movement/Flying phase, highlight capturable opponent pieces after forming a mill, run the Machine turn asynchronously with a "thinking" indicator, and highlight the Machine's last move (placement ring, slide/fly origin→destination trail, and capture marker).
 
 **Acceptance criteria:**
-- [ ] During Placement, clicking/activating any empty node places a Human piece.
-- [ ] During Movement and Flying (no pieces left to add), selecting any Human piece highlights **every legal destination intersection**; clicking a highlighted node moves the piece, clicking another owned piece switches selection, clicking the same piece deselects.
-- [ ] When Human forms a mill, all legally capturable Machine pieces are clearly highlighted until one is removed.
-- [ ] Machine moves execute asynchronously without freezing the UI, and the Machine's last move (origin → destination and any captured node) remains visually highlighted until the Human's next action.
-- [ ] Difficulty selector and New Game button work cleanly at any point (including cancelling any pending AI timer).
+- [x] During Placement, clicking/activating any empty node places a Human piece.
+- [x] During Movement and Flying (no pieces left to add), selecting any Human piece highlights **every legal destination intersection**; clicking a highlighted node moves the piece, clicking another owned piece switches selection, clicking the same piece deselects.
+- [x] When Human forms a mill, all legally capturable Machine pieces are clearly highlighted until one is removed.
+- [x] Machine moves execute asynchronously without freezing the UI, and the Machine's last move (origin → destination and any captured node) remains visually highlighted until the Human's next action.
+- [x] Difficulty selector and New Game button work cleanly at any point (including cancelling any pending AI timer).
 
 **Verification:**
-- [ ] Tests pass: `npm test`
-- [ ] Build succeeds: `npm run typecheck && npm run lint && npm run build`
-- [ ] Manual check: Play through Placement, Movement, Flying, Capture, and Game Over in browser; verify keyboard navigation (`Tab` + `Enter`/`Space`).
+- [x] Tests pass: `npm test`
+- [x] Build succeeds: `npm run typecheck && npm run lint && npm run build`
+- [x] Manual check: Play through Placement, Movement, Flying, Capture, and Game Over in browser; verify keyboard navigation (`Tab` + `Enter`/`Space`).
 
 **Dependencies:** Task 5, Task 6
 

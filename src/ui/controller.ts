@@ -1,0 +1,186 @@
+import { chooseAiMove } from '../engine/ai';
+import {
+  applyMove,
+  createInitialState,
+  getCapturableNodes,
+  getLegalDestinations,
+} from '../engine/rules';
+import type { Difficulty, GameState, NodeId } from '../engine/types';
+import type { ViewState } from './renderer';
+
+export interface ControllerOptions {
+  readonly initialState?: GameState;
+  readonly initialDifficulty?: Difficulty;
+  readonly aiDelayMs?: number;
+  readonly aiCaptureDelayMs?: number;
+  readonly onRender: (view: ViewState) => void;
+}
+
+export class GameController {
+  private game: GameState;
+  private difficulty: Difficulty;
+  private selectedNode: NodeId | null = null;
+  private isMachineThinking = false;
+  private pendingTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly aiDelayMs: number;
+  private readonly aiCaptureDelayMs: number;
+  private readonly onRender: (view: ViewState) => void;
+
+  constructor(options: ControllerOptions) {
+    this.game = options.initialState ?? createInitialState();
+    this.difficulty = options.initialDifficulty ?? 'medium';
+    this.aiDelayMs = options.aiDelayMs ?? 300;
+    this.aiCaptureDelayMs = options.aiCaptureDelayMs ?? 360;
+    this.onRender = options.onRender;
+    this.emit();
+  }
+
+  public getViewState(): ViewState {
+    const isHumanTurn =
+      this.game.phase !== 'gameOver' &&
+      !this.isMachineThinking &&
+      this.game.currentPlayer === 'human';
+
+    const legalDestinations =
+      isHumanTurn &&
+      this.game.phase === 'moving' &&
+      !this.game.pendingCapture &&
+      this.selectedNode !== null
+        ? getLegalDestinations(this.game, this.selectedNode)
+        : [];
+
+    const capturableNodes =
+      isHumanTurn && this.game.pendingCapture ? getCapturableNodes(this.game) : [];
+
+    return {
+      game: this.game,
+      difficulty: this.difficulty,
+      selectedNode: this.selectedNode,
+      legalDestinations,
+      capturableNodes,
+      isMachineThinking: this.isMachineThinking,
+    };
+  }
+
+  public selectNode(node: NodeId): void {
+    if (
+      this.game.phase === 'gameOver' ||
+      this.isMachineThinking ||
+      this.game.currentPlayer !== 'human'
+    ) {
+      return;
+    }
+
+    if (this.game.pendingCapture) {
+      const capturable = getCapturableNodes(this.game);
+      if (!capturable.includes(node)) {
+        return;
+      }
+      this.game = applyMove(this.game, { type: 'capture', target: node });
+      this.selectedNode = null;
+      this.afterHumanAction();
+      return;
+    }
+
+    if (this.game.phase === 'placing') {
+      if (this.game.board[node] !== null) {
+        return;
+      }
+      this.game = applyMove(this.game, { type: 'place', to: node });
+      this.selectedNode = null;
+      this.afterHumanAction();
+      return;
+    }
+
+    // Moving / Flying phase
+    if (this.selectedNode !== null) {
+      const legalDestinations = getLegalDestinations(this.game, this.selectedNode);
+      if (legalDestinations.includes(node)) {
+        this.game = applyMove(this.game, {
+          type: 'move',
+          from: this.selectedNode,
+          to: node,
+        });
+        this.selectedNode = null;
+        this.afterHumanAction();
+        return;
+      }
+    }
+
+    if (this.game.board[node] === 'human') {
+      this.selectedNode = this.selectedNode === node ? null : node;
+      this.emit();
+    }
+  }
+
+  public setDifficulty(difficulty: Difficulty): void {
+    if (this.difficulty === difficulty) {
+      return;
+    }
+    this.difficulty = difficulty;
+    this.emit();
+  }
+
+  public newGame(): void {
+    this.clearTimer();
+    this.game = createInitialState();
+    this.selectedNode = null;
+    this.isMachineThinking = false;
+    this.emit();
+  }
+
+  public destroy(): void {
+    this.clearTimer();
+  }
+
+  private afterHumanAction(): void {
+    if (this.game.phase !== 'gameOver' && this.game.currentPlayer === 'machine') {
+      this.scheduleMachineStep(this.aiDelayMs);
+    } else {
+      this.emit();
+    }
+  }
+
+  private scheduleMachineStep(delayMs: number): void {
+    this.clearTimer();
+    this.isMachineThinking = true;
+    this.emit();
+
+    this.pendingTimer = setTimeout(() => {
+      this.pendingTimer = null;
+      if (this.game.phase === 'gameOver' || this.game.currentPlayer !== 'machine') {
+        this.isMachineThinking = false;
+        this.emit();
+        return;
+      }
+
+      const move = chooseAiMove(this.game, this.difficulty);
+      if (move === null) {
+        this.isMachineThinking = false;
+        this.emit();
+        return;
+      }
+
+      this.game = applyMove(this.game, move);
+
+      if (this.game.phase !== 'gameOver' && this.game.currentPlayer === 'machine') {
+        // Machine formed a mill and needs to execute a follow-up capture
+        this.scheduleMachineStep(this.aiCaptureDelayMs);
+      } else {
+        this.isMachineThinking = false;
+        this.emit();
+      }
+    }, delayMs);
+  }
+
+  private clearTimer(): void {
+    if (this.pendingTimer !== null) {
+      clearTimeout(this.pendingTimer);
+      this.pendingTimer = null;
+    }
+  }
+
+  private emit(): void {
+    this.onRender(this.getViewState());
+  }
+}
