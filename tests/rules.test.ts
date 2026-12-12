@@ -422,4 +422,115 @@ describe('Movement phase, flying, win and draw detection', () => {
     expect(reclosed.pendingCapture).toBe(true);
     expect(reclosed.currentPlayer).toBe('human');
   });
+
+  it('grants a single capture on double-mill formation during placement', () => {
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        1: 'human',
+        2: 'human',
+        6: 'human',
+        7: 'human', // placing on 0 completes both [0,1,2] and [6,7,0]
+        8: 'machine',
+        10: 'machine',
+        12: 'machine',
+      }),
+      phase: 'placing',
+      currentPlayer: 'human',
+      unplaced: { human: 5, machine: 6 },
+    };
+
+    const withDoubleMill = applyMove(state, { type: 'place', to: 0 });
+    expect(withDoubleMill.pendingCapture).toBe(true);
+    expect(getAllLegalMoves(withDoubleMill)).toHaveLength(3);
+
+    const afterSingleCapture = applyMove(withDoubleMill, { type: 'capture', target: 8 });
+    expect(afterSingleCapture.pendingCapture).toBe(false);
+    expect(afterSingleCapture.currentPlayer).toBe('machine');
+  });
+
+  it('allows a surrounded 3-piece player to fly instead of losing by no-legal-moves', () => {
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'machine',
+        2: 'machine',
+        4: 'machine', // 3 pieces -> can fly even when all adjacent nodes are blocked
+        1: 'human',
+        3: 'human',
+        5: 'human',
+        15: 'human', // moves 15 -> 7 to block 0's last neighbor
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    const afterMove = applyMove(state, { type: 'move', from: 15, to: 7 });
+    expect(afterMove.phase).toBe('moving');
+    expect(afterMove.result).toBeNull();
+    expect(canPlayerFly(afterMove, 'machine')).toBe(true);
+  });
+
+  it('resets 50-move counter and repetition history after a capture', () => {
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        2: 'human',
+        6: 'human',
+        10: 'machine',
+        12: 'machine',
+        14: 'machine',
+        20: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      pendingCapture: true,
+      unplaced: { human: 0, machine: 0 },
+      halfMovesSinceCapture: 48,
+      positionCounts: { 'dummy|human': 2 },
+    };
+
+    const afterCapture = applyMove(state, { type: 'capture', target: 20 });
+    expect(afterCapture.halfMovesSinceCapture).toBe(0);
+    expect(Object.keys(afterCapture.positionCounts)).toHaveLength(1);
+  });
+
+  it('enforces applyMove error guards across invalid phases and states', () => {
+    const placing = createInitialState();
+    expect(() => applyMove(placing, { type: 'capture', target: 0 })).toThrow();
+    expect(() => applyMove(placing, { type: 'move', from: 0, to: 1 })).toThrow();
+    expect(getCapturableNodes(placing)).toEqual([]);
+    expect(getLegalDestinations(placing, 0)).toEqual([]);
+
+    const pendingState: GameState = {
+      ...placing,
+      board: makeBoard({ 0: 'human', 1: 'human', 2: 'human', 8: 'machine' }),
+      pendingCapture: true,
+      unplaced: { human: 6, machine: 8 },
+    };
+    expect(() => applyMove(pendingState, { type: 'place', to: 3 })).toThrow();
+
+    const movingState: GameState = {
+      ...placing,
+      phase: 'moving',
+      unplaced: { human: 0, machine: 0 },
+    };
+    expect(() => applyMove(movingState, { type: 'place', to: 0 })).toThrow();
+
+    const exhaustedPlacing: GameState = {
+      ...placing,
+      unplaced: { human: 0, machine: 1 },
+    };
+    expect(() => applyMove(exhaustedPlacing, { type: 'place', to: 0 })).toThrow();
+
+    const overState: GameState = {
+      ...movingState,
+      phase: 'gameOver',
+      result: { kind: 'draw', reason: 'fifty-move-rule' },
+    };
+    expect(() => applyMove(overState, { type: 'move', from: 0, to: 1 })).toThrow();
+  });
 });

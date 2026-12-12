@@ -158,6 +158,34 @@ describe('Machine AI engine', () => {
   });
 
   it('completes Hard difficulty search within 1500ms in mid-game and flying positions', () => {
+    const midGameState: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'machine',
+        3: 'machine',
+        8: 'machine',
+        11: 'machine',
+        14: 'machine',
+        17: 'machine',
+        21: 'machine',
+        1: 'human',
+        4: 'human',
+        7: 'human',
+        10: 'human',
+        13: 'human',
+        16: 'human',
+        20: 'human',
+      }),
+      phase: 'moving',
+      currentPlayer: 'machine',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    const midStart = performance.now();
+    const midMove = chooseAiMove(midGameState, 'hard', () => 0);
+    expect(midMove).not.toBeNull();
+    expect(performance.now() - midStart).toBeLessThan(1500);
+
     const flyingState: GameState = {
       ...createInitialState(),
       board: makeBoard({
@@ -174,10 +202,52 @@ describe('Machine AI engine', () => {
     };
 
     const start = performance.now();
-    const move = chooseAiMove(flyingState, 'hard');
+    const move = chooseAiMove(flyingState, 'hard', () => 0);
     const elapsed = performance.now() - start;
 
     expect(move).not.toBeNull();
     expect(elapsed).toBeLessThan(1500);
+  });
+
+  it('handles deterministic easy branches, single-move shortcut, and terminal evaluations', () => {
+    const state = applyMove(createInitialState(), { type: 'place', to: 9 });
+    // rng < 0.65 picks from top candidates; rng >= 0.65 picks across all legal moves
+    expect(chooseAiMove(state, 'easy', () => 0.1)).not.toBeNull();
+    expect(chooseAiMove(state, 'easy', () => 0.9)).not.toBeNull();
+
+    // Terminal draw & win evaluations
+    const drawState: GameState = {
+      ...state,
+      phase: 'gameOver',
+      result: { kind: 'draw', reason: 'fifty-move-rule' },
+    };
+    expect(evaluateState(drawState, 'machine')).toBe(0);
+
+    const winState: GameState = {
+      ...state,
+      phase: 'gameOver',
+      result: { kind: 'win', winner: 'machine', reason: 'insufficient-pieces' },
+    };
+    expect(evaluateState(winState, 'machine')).toBeGreaterThan(0);
+    expect(evaluateState(winState, 'human')).toBeLessThan(0);
+
+    // Single legal capture shortcut
+    const singleCapture: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'machine',
+        1: 'machine',
+        2: 'machine',
+        8: 'human',
+        9: 'human',
+        10: 'human',
+        16: 'human',
+      }),
+      phase: 'moving',
+      currentPlayer: 'machine',
+      pendingCapture: true,
+      unplaced: { human: 0, machine: 0 },
+    };
+    expect(chooseAiMove(singleCapture, 'hard', () => 0)).toEqual({ type: 'capture', target: 16 });
   });
 });

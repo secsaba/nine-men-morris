@@ -343,6 +343,7 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
       class: `node-group${interactive ? ' node-group--interactive' : ''}`,
       role: 'button',
       tabindex: interactive ? 0 : -1,
+      'aria-disabled': interactive ? 'false' : 'true',
       'aria-label': labelParts.join(', '),
       'data-node': node,
     });
@@ -471,22 +472,33 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
   return svg;
 }
 
-function captureFocusSelector(root: HTMLElement): string | null {
+interface AppShell {
+  readonly diffButtons: ReadonlyMap<Difficulty, HTMLButtonElement>;
+  readonly statusDot: HTMLSpanElement;
+  readonly statusLabel: HTMLSpanElement;
+  readonly statusHint: HTMLSpanElement;
+  readonly arena: HTMLDivElement;
+  callbacks: RendererCallbacks;
+  pendingNodeFocus: string | null;
+}
+
+const SHELL_CACHE = new WeakMap<HTMLElement, AppShell>();
+
+function escapeCssValue(value: string): string {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+    return CSS.escape(value);
+  }
+  return value.replace(/["\\]/g, '\\$&');
+}
+
+function captureNodeFocusSelector(arena: HTMLElement): string | null {
   const active = document.activeElement;
-  if (!(active instanceof Element) || !root.contains(active)) {
+  if (!(active instanceof Element) || !arena.contains(active)) {
     return null;
   }
   const nodeAttr = active.getAttribute('data-node');
   if (nodeAttr !== null) {
-    return `[data-node="${nodeAttr}"]`;
-  }
-  const diffAttr = active.getAttribute('data-difficulty');
-  if (diffAttr !== null) {
-    return `[data-difficulty="${diffAttr}"]`;
-  }
-  const actionAttr = active.getAttribute('data-action');
-  if (actionAttr !== null) {
-    return `[data-action="${actionAttr}"]`;
+    return `[data-node="${escapeCssValue(nodeAttr)}"]`;
   }
   return null;
 }
@@ -501,11 +513,9 @@ function createLegendItem(swatchClass: string, text: string): HTMLElement {
   return item;
 }
 
-export function renderApp(root: HTMLElement, view: ViewState, callbacks: RendererCallbacks): void {
-  const focusSelector = captureFocusSelector(root);
+function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   root.replaceChildren();
 
-  // Top bar
   const topBar = document.createElement('header');
   topBar.className = 'top-bar';
 
@@ -516,7 +526,7 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   title.textContent = "Nine Men's Morris";
   const subtitle = document.createElement('p');
   subtitle.className = 'game-subtitle';
-  subtitle.textContent = 'Form mills of three to capture your opponent’s stones';
+  subtitle.textContent = "Form mills of three to capture your opponent's stones";
   titleGroup.append(title, subtitle);
 
   const controls = document.createElement('div');
@@ -527,19 +537,31 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   diffGroup.setAttribute('role', 'group');
   diffGroup.setAttribute('aria-label', 'Machine difficulty');
 
+  const diffButtons = new Map<Difficulty, HTMLButtonElement>();
   const levels: readonly { readonly id: Difficulty; readonly label: string }[] = [
     { id: 'easy', label: 'Easy' },
     { id: 'medium', label: 'Medium' },
     { id: 'hard', label: 'Hard' },
   ];
+
+  const shell: AppShell = {
+    diffButtons,
+    statusDot: document.createElement('span'),
+    statusLabel: document.createElement('span'),
+    statusHint: document.createElement('span'),
+    arena: document.createElement('div'),
+    callbacks,
+    pendingNodeFocus: null,
+  };
+
   for (const level of levels) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'diff-btn';
     btn.textContent = level.label;
     btn.setAttribute('data-difficulty', level.id);
-    btn.setAttribute('aria-pressed', String(view.difficulty === level.id));
-    btn.addEventListener('click', () => callbacks.onDifficultyChange(level.id));
+    btn.addEventListener('click', () => shell.callbacks.onDifficultyChange(level.id));
+    diffButtons.set(level.id, btn);
     diffGroup.appendChild(btn);
   }
 
@@ -548,13 +570,12 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   newGameBtn.className = 'new-game-btn';
   newGameBtn.textContent = 'New Game';
   newGameBtn.setAttribute('data-action', 'new-game');
-  newGameBtn.addEventListener('click', () => callbacks.onNewGame());
+  newGameBtn.addEventListener('click', () => shell.callbacks.onNewGame());
 
   controls.append(diffGroup, newGameBtn);
   topBar.append(titleGroup, controls);
 
-  // Status banner
-  const status = getStatusText(view);
+  // Persistent aria-live status banner
   const banner = document.createElement('div');
   banner.className = 'status-banner';
   banner.setAttribute('role', 'status');
@@ -562,31 +583,14 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
 
   const statusMain = document.createElement('div');
   statusMain.className = 'status-main';
-  const statusDot = document.createElement('span');
-  statusDot.className = `status-dot ${status.dotClass}`;
-  statusDot.setAttribute('aria-hidden', 'true');
-  const statusLabel = document.createElement('span');
-  statusLabel.textContent = status.primary;
-  statusMain.append(statusDot, statusLabel);
+  shell.statusDot.setAttribute('aria-hidden', 'true');
+  statusMain.append(shell.statusDot, shell.statusLabel);
 
-  const statusHint = document.createElement('span');
-  statusHint.className = 'status-hint';
-  statusHint.textContent = status.hint;
-  banner.append(statusMain, statusHint);
+  shell.statusHint.className = 'status-hint';
+  banner.append(statusMain, shell.statusHint);
 
-  // Arena
-  const arena = document.createElement('div');
-  arena.className = 'arena';
+  shell.arena.className = 'arena';
 
-  const humanPanel = renderPlayerPanel(view, 'human');
-  const boardCard = document.createElement('div');
-  boardCard.className = 'board-card';
-  boardCard.appendChild(renderBoardSvg(view, callbacks.onNodeSelect));
-  const machinePanel = renderPlayerPanel(view, 'machine');
-
-  arena.append(humanPanel, boardCard, machinePanel);
-
-  // Compact legend
   const legend = document.createElement('footer');
   legend.className = 'legend';
   legend.append(
@@ -596,18 +600,60 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
     createLegendItem('legend-swatch--capture', 'Capturable / taken'),
   );
 
-  root.append(topBar, banner, arena, legend);
+  root.append(topBar, banner, shell.arena, legend);
+  SHELL_CACHE.set(root, shell);
+  return shell;
+}
 
-  if (focusSelector !== null) {
-    const target = root.querySelector(focusSelector);
-    if (target instanceof HTMLElement || target instanceof SVGElement) {
-      if (target.getAttribute('tabindex') !== '-1') {
-        target.focus();
-      } else {
-        const fallback = root.querySelector<HTMLElement | SVGElement>(
-          '.node-group--interactive[tabindex="0"]',
-        );
-        fallback?.focus();
+export function renderApp(root: HTMLElement, view: ViewState, callbacks: RendererCallbacks): void {
+  const shell = SHELL_CACHE.get(root) ?? mountShell(root, callbacks);
+  shell.callbacks = callbacks;
+
+  // Update difficulty pressed state in place
+  for (const [id, btn] of shell.diffButtons) {
+    btn.setAttribute('aria-pressed', String(view.difficulty === id));
+  }
+
+  // Update persistent aria-live status banner in place
+  const status = getStatusText(view);
+  shell.statusDot.className = `status-dot ${status.dotClass}`;
+  shell.statusLabel.textContent = status.primary;
+  shell.statusHint.textContent = status.hint;
+
+  // Remember board focus across re-renders & Machine thinking transitions
+  const activeNodeSelector = captureNodeFocusSelector(shell.arena);
+  if (activeNodeSelector !== null) {
+    shell.pendingNodeFocus = activeNodeSelector;
+  }
+
+  const humanPanel = renderPlayerPanel(view, 'human');
+  const boardCard = document.createElement('div');
+  boardCard.className = 'board-card';
+  boardCard.appendChild(renderBoardSvg(view, (node) => shell.callbacks.onNodeSelect(node)));
+  const machinePanel = renderPlayerPanel(view, 'machine');
+
+  shell.arena.replaceChildren(humanPanel, boardCard, machinePanel);
+
+  // Restore keyboard focus to the board when interactive nodes are available
+  if (
+    shell.pendingNodeFocus !== null &&
+    !view.isMachineThinking &&
+    view.game.phase !== 'gameOver'
+  ) {
+    const target = shell.arena.querySelector(shell.pendingNodeFocus);
+    if (
+      (target instanceof HTMLElement || target instanceof SVGElement) &&
+      target.getAttribute('tabindex') !== '-1'
+    ) {
+      target.focus();
+      shell.pendingNodeFocus = null;
+    } else {
+      const fallback = shell.arena.querySelector<HTMLElement | SVGElement>(
+        '.node-group--interactive[tabindex="0"]',
+      );
+      if (fallback) {
+        fallback.focus();
+        shell.pendingNodeFocus = null;
       }
     }
   }

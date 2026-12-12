@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInitialState } from '../src/engine/rules';
 import type { Cell, GameState, Player } from '../src/engine/types';
 import { GameController } from '../src/ui/controller';
@@ -13,6 +13,10 @@ function makeBoard(pieces: Readonly<Record<number, Player>>): readonly Cell[] {
 }
 
 describe('GameController interactions', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('places a human piece and triggers a machine response asynchronously', () => {
     vi.useFakeTimers();
     const views: ViewState[] = [];
@@ -26,14 +30,17 @@ describe('GameController interactions', () => {
     expect(afterHuman.game.board[0]).toBe('human');
     expect(afterHuman.isMachineThinking).toBe(true);
 
+    // Concurrent clicks while machine is thinking are ignored
+    const countBeforeIgnored = views.length;
+    controller.selectNode(1);
+    expect(views.length).toBe(countBeforeIgnored);
+
     vi.advanceTimersByTime(150);
     const afterMachine = views.at(-1)!;
     expect(afterMachine.isMachineThinking).toBe(false);
     expect(afterMachine.game.currentPlayer).toBe('human');
     expect(afterMachine.game.lastMove?.player).toBe('machine');
     expect(afterMachine.game.unplaced.machine).toBe(8);
-
-    vi.useRealTimers();
   });
 
   it('highlights all legal destinations when selecting a human piece in moving phase and executes move', () => {
@@ -79,8 +86,6 @@ describe('GameController interactions', () => {
     expect(afterMove.selectedNode).toBeNull();
     expect(afterMove.game.board[0]).toBeNull();
     expect(afterMove.game.board[7]).toBe('human');
-
-    vi.useRealTimers();
   });
 
   it('highlights all empty intersections when human has 3 pieces (Flying phase)', () => {
@@ -111,7 +116,66 @@ describe('GameController interactions', () => {
     expect(views.at(-1)!.legalDestinations).toContain(16);
   });
 
-  it('cancels pending machine timer on New Game and resets state cleanly', () => {
+  it('handles human mill formation, capture validation, and machine two-step mill+capture chain', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    // Human forms [0,1,2] by placing on 2; Machine can then form [16,17,18] by placing on 18
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        7: 'human',
+        12: 'human',
+        16: 'machine',
+        17: 'machine',
+        19: 'machine',
+        21: 'machine',
+      }),
+      phase: 'placing',
+      currentPlayer: 'human',
+      unplaced: { human: 5, machine: 5 },
+    };
+
+    const controller = new GameController({
+      initialState: state,
+      initialDifficulty: 'medium',
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+      aiCaptureDelayMs: 120,
+    });
+
+    // Human places on 2 -> mill formed, pendingCapture
+    controller.selectNode(2);
+    expect(views.at(-1)!.game.pendingCapture).toBe(true);
+    expect(views.at(-1)!.capturableNodes).toContain(21);
+
+    // Invalid capture target (empty node 3) is ignored
+    const beforeInvalid = views.length;
+    controller.selectNode(3);
+    expect(views.length).toBe(beforeInvalid);
+
+    // Valid capture on 21 -> schedules machine turn
+    controller.selectNode(21);
+    expect(views.at(-1)!.isMachineThinking).toBe(true);
+    expect(views.at(-1)!.game.captured.human).toBe(1);
+
+    // Advance past aiDelayMs (machine places 18, forming mill [16,17,18])
+    vi.advanceTimersByTime(100);
+    const midMachine = views.at(-1)!;
+    expect(midMachine.game.pendingCapture).toBe(true);
+    expect(midMachine.isMachineThinking).toBe(true);
+
+    // Advance past aiCaptureDelayMs (machine completes capture)
+    vi.advanceTimersByTime(120);
+    const afterMachine = views.at(-1)!;
+    expect(afterMachine.isMachineThinking).toBe(false);
+    expect(afterMachine.game.currentPlayer).toBe('human');
+    expect(afterMachine.game.captured.machine).toBe(1);
+    expect(afterMachine.game.lastMove?.captured).not.toBeNull();
+  });
+
+  it('updates difficulty, cancels pending timers on New Game and destroy', () => {
     vi.useFakeTimers();
     const views: ViewState[] = [];
     const controller = new GameController({
@@ -119,17 +183,25 @@ describe('GameController interactions', () => {
       aiDelayMs: 200,
     });
 
+    controller.setDifficulty('hard');
+    expect(views.at(-1)!.difficulty).toBe('hard');
+
     controller.selectNode(0);
     expect(views.at(-1)!.isMachineThinking).toBe(true);
 
     controller.newGame();
     vi.advanceTimersByTime(500);
 
-    const finalView = views.at(-1)!;
-    expect(finalView.isMachineThinking).toBe(false);
-    expect(finalView.game.board.every((cell) => cell === null)).toBe(true);
-    expect(finalView.game.unplaced).toEqual({ human: 9, machine: 9 });
+    const afterReset = views.at(-1)!;
+    expect(afterReset.isMachineThinking).toBe(false);
+    expect(afterReset.game.board.every((cell) => cell === null)).toBe(true);
+    expect(afterReset.game.unplaced).toEqual({ human: 9, machine: 9 });
 
-    vi.useRealTimers();
+    // destroy() cancels any pending timer
+    controller.selectNode(0);
+    const countBeforeDestroy = views.length;
+    controller.destroy();
+    vi.advanceTimersByTime(500);
+    expect(views.length).toBe(countBeforeDestroy);
   });
 });

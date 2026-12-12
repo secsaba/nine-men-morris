@@ -1,4 +1,4 @@
-import { ADJACENCY, ALL_NODES, MILLS } from './board';
+import { ADJACENCY, ALL_NODES, MILLS, MILLS_BY_NODE } from './board';
 import { applyMove, countPiecesOnBoard, getAllLegalMoves, getOpponent, isInMill } from './rules';
 import type { Cell, Difficulty, GameState, Move, NodeId, Player } from './types';
 
@@ -125,13 +125,25 @@ function wouldFormMill(
   return isInMill(copy, node, player);
 }
 
+function isPartOfTwoInRow(board: readonly Cell[], node: NodeId, player: Player): boolean {
+  const mills = MILLS_BY_NODE[node] ?? [];
+  return mills.some(([a, b, c]) => {
+    const ca = board[a];
+    const cb = board[b];
+    const cc = board[c];
+    const own = (ca === player ? 1 : 0) + (cb === player ? 1 : 0) + (cc === player ? 1 : 0);
+    const empty = (ca === null ? 1 : 0) + (cb === null ? 1 : 0) + (cc === null ? 1 : 0);
+    return own === 2 && empty === 1;
+  });
+}
+
 function scoreMoveForOrdering(state: GameState, move: Move): number {
   const player = state.currentPlayer;
   const opponent = getOpponent(player);
 
   if (move.type === 'capture') {
     let score = 500 + (NODE_WEIGHT[move.target] ?? 1) * 5;
-    if (wouldFormMill(state.board, move.target, opponent)) {
+    if (isPartOfTwoInRow(state.board, move.target, opponent)) {
       score += 40;
     }
     return score;
