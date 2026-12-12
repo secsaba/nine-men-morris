@@ -34,10 +34,10 @@ Task 1 (Nix flake + Vite/TS/Vitest/ESLint scaffold)
 
 ### Phase 1: Foundation
 - [x] Task 1: Project scaffold with Nix flake, TypeScript, Vite, Vitest, and ESLint
-- [ ] Task 2: 24-node board topology, mill definitions, and immutable game types
+- [x] Task 2: 24-node board topology, mill definitions, and immutable game types
 
 ### Checkpoint: Foundation
-- [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` all pass
+- [x] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` all pass
 
 ### Phase 2: Pure Rules & AI Engine
 - [ ] Task 3: Placement phase, mill detection, and protected-mill capture rules

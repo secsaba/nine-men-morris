@@ -36,14 +36,14 @@
 **Description:** Define the core immutable TypeScript types (`Player`, `Phase`, `Difficulty`, `Move`, `LastMove`, `GameState`) and the 24-node Nine Men's Morris graph (`ADJACENCY`, `MILLS`, `MILLS_BY_NODE`, `NODE_COORDS`, `BOARD_SEGMENTS`), verified by topology unit tests.
 
 **Acceptance criteria:**
-- [ ] `src/engine/board.ts` defines all 24 nodes (`0..23`), symmetric adjacency lists, all 16 mill lines of length 3, and normalized SVG coordinates.
-- [ ] `src/engine/types.ts` defines strict immutable types with zero DOM dependencies.
-- [ ] `tests/board.test.ts` verifies graph symmetry, connectivity, 16 unique mills, and that every node belongs to exactly 2 mills.
+- [x] `src/engine/board.ts` defines all 24 nodes (`0..23`), symmetric adjacency lists, all 16 mill lines of length 3, and normalized SVG coordinates.
+- [x] `src/engine/types.ts` defines strict immutable types with zero DOM dependencies.
+- [x] `tests/board.test.ts` verifies graph symmetry, connectivity, 16 unique mills, and that every node belongs to exactly 2 mills.
 
 **Verification:**
-- [ ] Tests pass: `npm test -- tests/board.test.ts`
-- [ ] Build succeeds: `npm run typecheck && npm run build`
-- [ ] Manual check: Verify `src/engine/` imports nothing from DOM/browser APIs.
+- [x] Tests pass: `npm test -- tests/board.test.ts`
+- [x] Build succeeds: `npm run typecheck && npm run build`
+- [x] Manual check: Verify `src/engine/` imports nothing from DOM/browser APIs.
 
 **Dependencies:** Task 1
 
