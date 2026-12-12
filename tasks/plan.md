@@ -49,7 +49,7 @@ Task 1 (Nix flake + Vite/TS/Vitest/ESLint scaffold)
 - [x] Hard AI completes moves within ≤ 1.5s on mid-game positions
 
 ### Phase 3: Aesthetic UI & Interactive Gameplay
-- [ ] Task 6: Minimalist SVG board, responsive layout, status header, and remaining/captured piece trays
+- [x] Task 6: Minimalist SVG board, responsive layout, status header, and remaining/captured piece trays
 - [ ] Task 7: Interactive game controller, legal-move highlighting, capture prompts, and machine last-move indicators
 
 ### Checkpoint: Playable Game

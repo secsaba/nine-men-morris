@@ -150,15 +150,15 @@
 **Description:** Create the aesthetic HTML/CSS shell and declarative SVG renderer (`src/ui/renderer.ts`) displaying the 24-node Nine Men's Morris board, a status/controls header (turn/phase prompt, difficulty selector, New Game button), and dedicated Human & Machine side trays showing remaining unplaced pieces and taken/captured pieces.
 
 **Acceptance criteria:**
-- [ ] Responsive layout adapts cleanly to desktop (side trays flanking board) and mobile (stacked compact trays above/below board).
-- [ ] Remaining unplaced pieces (9 → 0) and taken/captured pieces are clearly visible and distinguishable for both Human and Machine.
-- [ ] All 24 board intersections render crisply in SVG with accessible `<g role="button" tabindex="0" aria-label="...">` targets and WCAG AA contrast.
-- [ ] Board renders cleanly with initial state when launched via `npm run dev`.
+- [x] Responsive layout adapts cleanly to desktop (side trays flanking board) and mobile (stacked compact trays above/below board).
+- [x] Remaining unplaced pieces (9 → 0) and taken/captured pieces are clearly visible and distinguishable for both Human and Machine.
+- [x] All 24 board intersections render crisply in SVG with accessible `<g role="button" tabindex="0" aria-label="...">` targets and WCAG AA contrast.
+- [x] Board renders cleanly with initial state when launched via `npm run dev`.
 
 **Verification:**
-- [ ] Tests pass: `npm test`
-- [ ] Build succeeds: `npm run typecheck && npm run lint && npm run build`
-- [ ] Manual check: Inspect rendered board and piece trays in browser at desktop and mobile viewports.
+- [x] Tests pass: `npm test`
+- [x] Build succeeds: `npm run typecheck && npm run lint && npm run build`
+- [x] Manual check: Inspect rendered board and piece trays in browser at desktop and mobile viewports.
 
 **Dependencies:** Task 4
 
