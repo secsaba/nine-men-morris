@@ -68,15 +68,15 @@
 **Description:** Implement `createInitialState`, placement move validation and application, mill detection (`formsMill`, `isInMill`), legal capture target queries (`getCapturableNodes`), and capture execution — including the rule that pieces in a mill cannot be captured unless all opponent pieces are in mills.
 
 **Acceptance criteria:**
-- [ ] Players alternate placing 9 pieces each; placing on an occupied node is rejected.
-- [ ] Forming a mill sets `pendingCapture = true` and keeps `currentPlayer` active until a valid opponent piece is removed.
-- [ ] `getCapturableNodes` excludes opponent pieces in a mill unless *every* opponent piece on the board is in a mill.
-- [ ] After all 18 pieces are placed (and any final placement capture resolves), `phase` transitions to `'moving'`.
+- [x] Players alternate placing 9 pieces each; placing on an occupied node is rejected.
+- [x] Forming a mill sets `pendingCapture = true` and keeps `currentPlayer` active until a valid opponent piece is removed.
+- [x] `getCapturableNodes` excludes opponent pieces in a mill unless *every* opponent piece on the board is in a mill.
+- [x] After all 18 pieces are placed (and any final placement capture resolves), `phase` transitions to `'moving'`.
 
 **Verification:**
-- [ ] Tests pass: `npm test -- tests/rules.test.ts`
-- [ ] Build succeeds: `npm run typecheck && npm run lint`
-- [ ] Manual check: Review test cases covering double-mill placement and all-in-mill capture fallback.
+- [x] Tests pass: `npm test -- tests/rules.test.ts`
+- [x] Build succeeds: `npm run typecheck && npm run lint`
+- [x] Manual check: Review test cases covering double-mill placement and all-in-mill capture fallback.
 
 **Dependencies:** Task 2
 

@@ -40,7 +40,7 @@ Task 1 (Nix flake + Vite/TS/Vitest/ESLint scaffold)
 - [x] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` all pass
 
 ### Phase 2: Pure Rules & AI Engine
-- [ ] Task 3: Placement phase, mill detection, and protected-mill capture rules
+- [x] Task 3: Placement phase, mill detection, and protected-mill capture rules
 - [ ] Task 4: Movement phase, Flying at 3 pieces, legal destinations, win and draw detection
 - [ ] Task 5: Machine AI opponent (Easy / Medium / Hard minimax with alpha-beta pruning)
 
