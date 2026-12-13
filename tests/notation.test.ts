@@ -21,4 +21,8 @@ describe('formatMoveNotation', () => {
     expect(formatMoveNotation({ action: 'fly', from: 0, to: 23, captured: null })).toBe('a7–c4');
     expect(formatMoveNotation({ action: 'fly', from: 0, to: 23, captured: 5 })).toBe('a7–c4 ×d1');
   });
+
+  it('falls back to numeric node id if a node is out of NODE_LABELS range', () => {
+    expect(formatMoveNotation({ action: 'place', from: null, to: 99, captured: null })).toBe('99');
+  });
 });

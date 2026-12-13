@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialState } from '../src/engine/rules';
 import type { GameState } from '../src/engine/types';
+import { bootstrap } from '../src/main';
 import { renderApp, type RendererCallbacks, type ViewState } from '../src/ui/renderer';
 
 function makeView(overrides: Partial<ViewState> = {}): ViewState {
@@ -40,6 +41,10 @@ describe('renderer (DOM)', () => {
       throw new Error('Missing #app root');
     }
     root = el;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('renders 24 accessible SVG nodes, player trays, and difficulty controls', () => {
@@ -392,5 +397,45 @@ describe('renderer (DOM)', () => {
     expect(machineFirstHeaders).toEqual(['#', 'Machine', 'You']);
     expect(root.querySelectorAll('.history-row')).toHaveLength(1);
     expect(root.querySelector('.history-row')?.textContent).toContain('d6');
+  });
+
+  it('integrates bootstrap + GameController + renderer across play, undo, first-player switch, and new game', () => {
+    vi.useFakeTimers();
+    const controller = bootstrap(root);
+    expect(controller).not.toBeNull();
+
+    const undoBtn = root.querySelector<HTMLButtonElement>('[data-action="undo"]');
+    expect(undoBtn?.disabled).toBe(true);
+    expect(root.querySelector('.history-panel')?.textContent).toContain('No moves yet');
+
+    // Play a Human placement at node 1 (d7) and let Machine respond
+    root.querySelector<SVGElement>('[data-node="1"]')?.dispatchEvent(new MouseEvent('click'));
+    vi.advanceTimersByTime(400);
+
+    expect(undoBtn?.disabled).toBe(false);
+    expect(root.querySelectorAll('.history-row')).toHaveLength(1);
+    expect(root.querySelector('.history-row')?.textContent).toContain('d7');
+
+    // Click Undo -> reverts both moves and disables Undo
+    undoBtn?.click();
+    expect(undoBtn?.disabled).toBe(true);
+    expect(root.querySelector('.history-panel')?.textContent).toContain('No moves yet');
+
+    // Switch First -> Machine (does not start Machine turn until New Game)
+    root.querySelector<HTMLButtonElement>('[data-first-player="machine"]')?.click();
+    expect(root.querySelector('.status-main')?.textContent).toBe('Your turn — place a piece');
+
+    // Click New Game -> Machine plays opening move, history headers swap to Machine | You
+    root.querySelector<HTMLButtonElement>('[data-action="new-game"]')?.click();
+    vi.advanceTimersByTime(400);
+
+    const headers = Array.from(root.querySelectorAll('.history-col-header')).map(
+      (el) => el.textContent,
+    );
+    expect(headers).toEqual(['#', 'Machine', 'You']);
+    expect(root.querySelectorAll('.history-row')).toHaveLength(1);
+    expect(undoBtn?.disabled).toBe(true);
+
+    controller?.destroy();
   });
 });

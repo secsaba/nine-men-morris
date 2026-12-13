@@ -425,4 +425,40 @@ describe('GameController interactions', () => {
     expect(views.at(-1)!.history).toEqual([]);
     controller.destroy();
   });
+
+  it('supports consecutive multi-step undos back to the initial state', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      onRender: (view) => views.push(view),
+      aiDelayMs: 50,
+    });
+
+    const initialGame = views.at(-1)!.game;
+
+    // Round 1
+    controller.selectNode(0);
+    vi.advanceTimersByTime(60);
+    const afterRound1 = views.at(-1)!;
+    expect(afterRound1.history).toHaveLength(2);
+
+    // Pick first empty node for Round 2
+    const secondNode = afterRound1.game.board.findIndex((cell) => cell === null);
+    controller.selectNode(secondNode);
+    vi.advanceTimersByTime(60);
+    expect(views.at(-1)!.history).toHaveLength(4);
+
+    // Undo Round 2 -> back to exact Round 1 state
+    controller.undo();
+    expect(views.at(-1)!.game).toEqual(afterRound1.game);
+    expect(views.at(-1)!.history).toEqual(afterRound1.history);
+    expect(views.at(-1)!.canUndo).toBe(true);
+
+    // Undo Round 1 -> back to exact initial state
+    controller.undo();
+    expect(views.at(-1)!.game).toEqual(initialGame);
+    expect(views.at(-1)!.history).toEqual([]);
+    expect(views.at(-1)!.canUndo).toBe(false);
+    controller.destroy();
+  });
 });
