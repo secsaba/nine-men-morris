@@ -21,7 +21,7 @@ function productionCspPlugin(): Plugin {
             'http-equiv': 'Content-Security-Policy',
             content: PRODUCTION_CSP,
           },
-          injectTo: 'head',
+          injectTo: 'head-prepend',
         },
       ];
     },

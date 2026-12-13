@@ -42,6 +42,8 @@ export function renderHistoryPanel(
 
   const list = document.createElement('ol');
   list.className = 'history-list';
+  list.tabIndex = 0;
+  list.setAttribute('aria-label', 'Move list');
 
   for (let i = 0; i < plyCount; i += 2) {
     const first = history[i];

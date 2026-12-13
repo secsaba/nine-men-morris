@@ -10,7 +10,11 @@ A minimalist, static web implementation of **Nine Men's Morris** playable agains
   - Dedicated trays showing **remaining pieces to place** and **taken/captured pieces** for both players.
   - Clear visual highlights for the **Machine's last move** (placement ring, slide/fly origin→destination trail, and capture marker).
   - Selecting any owned piece in Movement/Flying phase highlights **all legal destination intersections**.
-- **Accessible & Responsive**: Keyboard-navigable SVG intersections and responsive desktop/mobile layout.
+- **Controls & Move History**:
+  - Choose who moves first (**First: You | Machine**, applied on the next **New Game**).
+  - **Undo** steps back to your previous turn (including cancelling pending captures, active Machine turns, or exploring alternatives from Game Over).
+  - Scrollable algebraic **Move History** (`d7`, `d7 ×g4`, `d7–d6`, `d7–d6 ×g4`) below the board.
+- **Accessible & Responsive**: Keyboard-navigable SVG intersections, keyboard-scrollable move history, and responsive desktop/mobile layout.
 
 ## Development (Nix Flake)
 

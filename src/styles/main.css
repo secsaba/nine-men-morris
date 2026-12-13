@@ -570,6 +570,12 @@ body {
   padding: 0;
   max-height: 168px;
   overflow-y: auto;
+  border-radius: var(--radius-sm);
+}
+
+.history-list:focus-visible {
+  outline: 2px solid var(--accent-machine-move);
+  outline-offset: 2px;
 }
 
 .history-row {

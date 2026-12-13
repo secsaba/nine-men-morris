@@ -477,4 +477,87 @@ describe('GameController interactions', () => {
     expect(views.at(-1)!.canUndo).toBe(false);
     controller.destroy();
   });
+
+  it('undoes back to Machine opening move (ply 1) when Machine started first', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      initialFirstPlayer: 'machine',
+      onRender: (view) => views.push(view),
+      aiDelayMs: 50,
+    });
+
+    vi.advanceTimersByTime(60);
+    const afterOpening = views.at(-1)!;
+    expect(afterOpening.history).toHaveLength(1);
+    expect(afterOpening.canUndo).toBe(false);
+
+    // Human plays ply 2, Machine replies ply 3
+    const emptyNode = afterOpening.game.board.findIndex((cell) => cell === null);
+    controller.selectNode(emptyNode);
+    vi.advanceTimersByTime(60);
+    expect(views.at(-1)!.history).toHaveLength(3);
+    expect(views.at(-1)!.canUndo).toBe(true);
+
+    // Undo restores exact post-opening state (ply 1 preserved, no stray Machine move)
+    controller.undo();
+    vi.advanceTimersByTime(200);
+    const afterUndo = views.at(-1)!;
+    expect(afterUndo.game).toEqual(afterOpening.game);
+    expect(afterUndo.history).toEqual(afterOpening.history);
+    expect(afterUndo.canUndo).toBe(false);
+    expect(afterUndo.isMachineThinking).toBe(false);
+    controller.destroy();
+  });
+
+  it('undoes from Machine-delivered gameOver and restores non-zero draw counters and cleared selection', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    // Moving phase: Human has 3 pieces (flying), Machine has 4 pieces ready to form mill [16,17,18] by sliding 23->16
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        4: 'human',
+        6: 'human',
+        17: 'machine',
+        18: 'machine',
+        23: 'machine',
+        12: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+      halfMovesSinceCapture: 14,
+      positionCounts: { 'prev-pos': 2 },
+    };
+
+    const controller = new GameController({
+      initialState: state,
+      initialDifficulty: 'medium',
+      onRender: (view) => views.push(view),
+      aiDelayMs: 50,
+      aiCaptureDelayMs: 50,
+    });
+
+    // Human selects 0 and flies to 2 (non-mill); Machine slides 23->16 forming mill and captures -> Machine wins
+    controller.selectNode(0);
+    expect(views.at(-1)!.selectedNode).toBe(0);
+    controller.selectNode(2);
+    vi.advanceTimersByTime(150);
+
+    const afterMachineWin = views.at(-1)!;
+    expect(afterMachineWin.game.phase).toBe('gameOver');
+    expect(afterMachineWin.game.result?.kind).toBe('win');
+    expect(afterMachineWin.canUndo).toBe(true);
+
+    controller.undo();
+    const restored = views.at(-1)!;
+    expect(restored.game).toEqual(state);
+    expect(restored.game.halfMovesSinceCapture).toBe(14);
+    expect(restored.game.positionCounts).toEqual({ 'prev-pos': 2 });
+    expect(restored.selectedNode).toBeNull();
+    expect(restored.history).toEqual([]);
+    controller.destroy();
+  });
 });
