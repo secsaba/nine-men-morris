@@ -58,7 +58,7 @@ Final Checkpoint: Fold V2 into SPEC.md & mark delta specs implemented
 - [x] All 5 actions pinned to verified SHAs; `dist/index.html` contains strict CSP; `flake.nix` targets `nixos-26.11`; `npm run typecheck && npm run lint && npm test && npm run build` passes
 
 ### Phase 2: `ui-focus-tests`
-- [ ] Task 4: Add `happy-dom` devDependency and baseline DOM unit tests in `tests/renderer.test.ts`
+- [x] Task 4: Add `happy-dom` devDependency and baseline DOM unit tests in `tests/renderer.test.ts`
 - [ ] Task 5: Clear stale `pendingNodeFocus` on `gameOver` and outside-arena focus in `src/ui/renderer.ts`
 
 ### Checkpoint: `ui-focus-tests`

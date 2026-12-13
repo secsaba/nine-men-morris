@@ -82,14 +82,14 @@
 **Description:** Install `happy-dom` as a `devDependency` in `package.json` (preserving zero runtime dependencies) and create `tests/renderer.test.ts` opted into `// @vitest-environment happy-dom` covering SVG board & tray rendering, persistent `aria-live` status updates across game phases, keyboard activation (`Enter` / `Space`), and normal keyboard focus restoration across Machine turns.
 
 **Acceptance criteria:**
-- [ ] `happy-dom` is listed in `devDependencies` only (`package.json` has zero `dependencies`).
-- [ ] `tests/renderer.test.ts` uses `// @vitest-environment happy-dom` while `vitest.config.ts` retains the default Node environment for engine/controller tests.
-- [ ] Tests verify 24 board nodes with accessible `role="button"`/`aria-label`, remaining/captured tray counts, `aria-live` status text across phases, `Enter`/`Space` node selection, and board focus restoration after a Machine turn.
+- [x] `happy-dom` is listed in `devDependencies` only (`package.json` has zero `dependencies`).
+- [x] `tests/renderer.test.ts` uses `// @vitest-environment happy-dom` while `vitest.config.ts` retains the default Node environment for engine/controller tests.
+- [x] Tests verify 24 board nodes with accessible `role="button"`/`aria-label`, remaining/captured tray counts, `aria-live` status text across phases, `Enter`/`Space` node selection, and board focus restoration after a Machine turn.
 
 **Verification:**
-- [ ] Tests pass: `npm test -- tests/renderer.test.ts`
-- [ ] Build succeeds: `npm run typecheck && npm run lint && npm run build`
-- [ ] Manual check: Confirm `npm test` runs both Node and `happy-dom` suites cleanly.
+- [x] Tests pass: `npm test -- tests/renderer.test.ts`
+- [x] Build succeeds: `npm run typecheck && npm run lint && npm run build`
+- [x] Manual check: Confirm `npm test` runs both Node and `happy-dom` suites cleanly.
 
 **Dependencies:** None
 
