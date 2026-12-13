@@ -21,7 +21,7 @@
         default = pkgs.mkShell {
           name = "nine-men-morris-dev";
           packages = with pkgs; [
-            nodejs_22
+            nodejs_24
             git
           ];
           shellHook = ''

@@ -31,12 +31,12 @@ Plan: `tasks/plan.md`
 **Description:** Update `flake.nix` to replace `nodejs_22` with `nodejs_24` in `devShells.<system>.default`, keeping `nixpkgs.url` on `github:NixOS/nixpkgs/nixos-26.11` and preserving all four supported systems (`x86_64-linux`, `aarch64-linux`, `x86_64-darwin`, `aarch64-darwin`).
 
 **Acceptance criteria:**
-- [ ] `flake.nix` uses `nodejs_24` instead of `nodejs_22`
-- [ ] `nixpkgs.url` remains `github:NixOS/nixpkgs/nixos-26.11` and `flake.lock` is unchanged (unless `nodejs_24` requires a lock refresh, in which case ask first)
-- [ ] All four target systems and `shellHook` remain intact
+- [x] `flake.nix` uses `nodejs_24` instead of `nodejs_22`
+- [x] `nixpkgs.url` remains `github:NixOS/nixpkgs/nixos-26.11` and `flake.lock` is unchanged (unless `nodejs_24` requires a lock refresh, in which case ask first)
+- [x] All four target systems and `shellHook` remain intact
 
 **Verification:**
-- [ ] Manual / Nix check: inspect `git diff flake.nix` (and run `nix flake check` / `nix develop --command node -v` if Nix is installed)
+- [x] Manual / Nix check: inspect `git diff flake.nix` (and run `nix flake check` / `nix develop --command node -v` if Nix is installed)
 
 **Dependencies:** None
 
@@ -48,9 +48,9 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: After Tasks 1–2
-- [ ] `.github/workflows/deploy.yml` has 5 verified `node24` SHA-pinned actions and `node-version: 24`
-- [ ] `flake.nix` uses `nodejs_24`
-- [ ] `git status` shows only expected config changes
+- [x] `.github/workflows/deploy.yml` has 5 verified `node24` SHA-pinned actions and `node-version: 24`
+- [x] `flake.nix` uses `nodejs_24`
+- [x] `git status` shows only expected config changes
 
 ---
 
