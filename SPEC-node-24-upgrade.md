@@ -24,7 +24,7 @@ See `SPEC.md` (_Core User Experience & Functional Requirements §4_, _Tech Stack
 
 1. **GitHub Actions Workflow (`.github/workflows/deploy.yml`)**
    - Upgrade all five actions to their latest verified `node24`-native releases, keeping every `uses:` entry pinned to an immutable 40-character commit SHA with an inline `# vX.Y.Z` version comment:
-     - `actions/checkout` → `v6.x` (or latest `node24` release)
+     - `actions/checkout` → `v7.x` (latest `node24` release)
      - `actions/setup-node` → `v6.x` / `v7.x` (latest `node24` release)
      - `actions/configure-pages` → `v6.x` (latest `node24` release)
      - `actions/upload-pages-artifact` → `v5.x` (latest `node24` release)
