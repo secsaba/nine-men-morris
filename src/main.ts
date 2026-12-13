@@ -13,6 +13,7 @@ export function bootstrap(root: HTMLElement | null): GameController | null {
       renderApp(root, view, {
         onNodeSelect: (node) => controller?.selectNode(node),
         onDifficultyChange: (difficulty) => controller?.setDifficulty(difficulty),
+        onFirstPlayerChange: (player) => controller?.setFirstPlayer(player),
         onNewGame: () => controller?.newGame(),
       });
     },

@@ -188,14 +188,14 @@
 **Description:** Add the `First: You | Machine` segmented pill toggle to the header controls in `src/ui/renderer.ts`, wire `onFirstPlayerChange` in `src/main.ts`, style it responsively in `src/styles/main.css`, and add DOM unit tests in `tests/renderer.test.ts` verifying `aria-pressed`, callback invocation, and focus behavior.
 
 **Acceptance criteria:**
-- [ ] Header renders a `role="group" aria-label="First player"` toggle with **You** and **Machine** buttons reflecting `view.firstPlayer` via `aria-pressed`.
-- [ ] Clicking either button invokes `onFirstPlayerChange` without resetting the current board or triggering stale board focus restoration.
-- [ ] Human remains Warm Stone (light) and Machine remains Obsidian (dark) regardless of who moves first; layout stays clean on desktop and mobile.
+- [x] Header renders a `role="group" aria-label="First player"` toggle with **You** and **Machine** buttons reflecting `view.firstPlayer` via `aria-pressed`.
+- [x] Clicking either button invokes `onFirstPlayerChange` without resetting the current board or triggering stale board focus restoration.
+- [x] Human remains Warm Stone (light) and Machine remains Obsidian (dark) regardless of who moves first; layout stays clean on desktop and mobile.
 
 **Verification:**
-- [ ] Tests pass: `npm test -- tests/renderer.test.ts`
-- [ ] Build succeeds: `npm run typecheck && npm run lint && npm run build`
-- [ ] Manual check: Inspect header controls at desktop and mobile widths in browser.
+- [x] Tests pass: `npm test -- tests/renderer.test.ts`
+- [x] Build succeeds: `npm run typecheck && npm run lint && npm run build`
+- [x] Manual check: Inspect header controls at desktop and mobile widths in browser.
 
 **Dependencies:** Task 5, Task 7
 
@@ -210,9 +210,9 @@
 ---
 
 ## Checkpoint: After Tasks 6–8 (`first-player-choice`)
-- [ ] `First: You | Machine` preference waits until `New Game` to take effect
-- [ ] Machine opening move plays and highlights cleanly when `Machine` is first
-- [ ] `npm run typecheck && npm run lint && npm test -- --coverage && npm run build` passes cleanly
+- [x] `First: You | Machine` preference waits until `New Game` to take effect
+- [x] Machine opening move plays and highlights cleanly when `Machine` is first
+- [x] `npm run typecheck && npm run lint && npm test -- --coverage && npm run build` passes cleanly
 
 ---
 

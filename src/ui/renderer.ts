@@ -15,6 +15,7 @@ export interface ViewState {
 export interface RendererCallbacks {
   readonly onNodeSelect: (node: NodeId) => void;
   readonly onDifficultyChange: (difficulty: Difficulty) => void;
+  readonly onFirstPlayerChange: (player: Player) => void;
   readonly onNewGame: () => void;
 }
 
@@ -475,6 +476,7 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
 
 interface AppShell {
   readonly diffButtons: ReadonlyMap<Difficulty, HTMLButtonElement>;
+  readonly firstPlayerButtons: ReadonlyMap<Player, HTMLButtonElement>;
   readonly statusDot: HTMLSpanElement;
   readonly statusLabel: HTMLSpanElement;
   readonly statusHint: HTMLSpanElement;
@@ -549,6 +551,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   diffGroup.setAttribute('aria-label', 'Machine difficulty');
 
   const diffButtons = new Map<Difficulty, HTMLButtonElement>();
+  const firstPlayerButtons = new Map<Player, HTMLButtonElement>();
   const levels: readonly { readonly id: Difficulty; readonly label: string }[] = [
     { id: 'easy', label: 'Easy' },
     { id: 'medium', label: 'Medium' },
@@ -557,6 +560,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
 
   const shell: AppShell = {
     diffButtons,
+    firstPlayerButtons,
     statusDot: document.createElement('span'),
     statusLabel: document.createElement('span'),
     statusHint: document.createElement('span'),
@@ -576,6 +580,33 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     diffGroup.appendChild(btn);
   }
 
+  const firstPlayerGroup = document.createElement('div');
+  firstPlayerGroup.className = 'first-player-group';
+  firstPlayerGroup.setAttribute('role', 'group');
+  firstPlayerGroup.setAttribute('aria-label', 'First player');
+
+  const firstLabel = document.createElement('span');
+  firstLabel.className = 'control-label';
+  firstLabel.textContent = 'First';
+  firstLabel.setAttribute('aria-hidden', 'true');
+  firstPlayerGroup.appendChild(firstLabel);
+
+  const firstOptions: readonly { readonly id: Player; readonly label: string }[] = [
+    { id: 'human', label: 'You' },
+    { id: 'machine', label: 'Machine' },
+  ];
+
+  for (const option of firstOptions) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'first-player-btn';
+    btn.textContent = option.label;
+    btn.setAttribute('data-first-player', option.id);
+    btn.addEventListener('click', () => shell.callbacks.onFirstPlayerChange(option.id));
+    firstPlayerButtons.set(option.id, btn);
+    firstPlayerGroup.appendChild(btn);
+  }
+
   const newGameBtn = document.createElement('button');
   newGameBtn.type = 'button';
   newGameBtn.className = 'new-game-btn';
@@ -583,7 +614,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   newGameBtn.setAttribute('data-action', 'new-game');
   newGameBtn.addEventListener('click', () => shell.callbacks.onNewGame());
 
-  controls.append(diffGroup, newGameBtn);
+  controls.append(diffGroup, firstPlayerGroup, newGameBtn);
   topBar.append(titleGroup, controls);
 
   // Persistent aria-live status banner
@@ -631,9 +662,12 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   const shell = SHELL_CACHE.get(root) ?? mountShell(root, callbacks);
   shell.callbacks = callbacks;
 
-  // Update difficulty pressed state in place
+  // Update difficulty and first-player pressed state in place
   for (const [id, btn] of shell.diffButtons) {
     btn.setAttribute('aria-pressed', String(view.difficulty === id));
+  }
+  for (const [id, btn] of shell.firstPlayerButtons) {
+    btn.setAttribute('aria-pressed', String(view.firstPlayer === id));
   }
 
   // Update persistent aria-live status banner in place

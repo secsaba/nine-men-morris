@@ -21,6 +21,7 @@ function makeCallbacks(overrides: Partial<RendererCallbacks> = {}): RendererCall
   return {
     onNodeSelect: vi.fn(),
     onDifficultyChange: vi.fn(),
+    onFirstPlayerChange: vi.fn(),
     onNewGame: vi.fn(),
     ...overrides,
   };
@@ -273,5 +274,29 @@ describe('renderer (DOM)', () => {
     renderApp(root, makeView({ game: createInitialState() }), callbacks);
 
     expect(document.activeElement).toBe(newGameBtn);
+  });
+
+  it('renders First player toggle with aria-pressed and invokes onFirstPlayerChange', () => {
+    const onFirstPlayerChange = vi.fn();
+    const callbacks = makeCallbacks({ onFirstPlayerChange });
+    renderApp(root, makeView({ firstPlayer: 'human' }), callbacks);
+
+    const group = root.querySelector('[role="group"][aria-label="First player"]');
+    expect(group).not.toBeNull();
+
+    const humanBtn = root.querySelector<HTMLButtonElement>('[data-first-player="human"]');
+    const machineBtn = root.querySelector<HTMLButtonElement>('[data-first-player="machine"]');
+    expect(humanBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(machineBtn?.getAttribute('aria-pressed')).toBe('false');
+
+    machineBtn?.focus();
+    machineBtn?.click();
+    expect(onFirstPlayerChange).toHaveBeenCalledWith('machine');
+
+    // Re-render with updated preference: aria-pressed updates and focus stays on machineBtn
+    renderApp(root, makeView({ firstPlayer: 'machine' }), callbacks);
+    expect(humanBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(machineBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(machineBtn);
   });
 });

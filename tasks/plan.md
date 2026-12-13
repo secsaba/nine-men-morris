@@ -67,10 +67,10 @@ Final Checkpoint: Fold V2 into SPEC.md & mark delta specs implemented
 ### Phase 3: `first-player-choice`
 - [x] Task 6: Add `startingPlayer` to `GameState` and `createInitialState(startingPlayer)` in `src/engine/`
 - [x] Task 7: Add `firstPlayer` preference and Machine opening turn scheduling in `GameController`
-- [ ] Task 8: Add accessible `First: You | Machine` header toggle in `src/ui/renderer.ts`, `src/main.ts`, and `src/styles/main.css`
+- [x] Task 8: Add accessible `First: You | Machine` header toggle in `src/ui/renderer.ts`, `src/main.ts`, and `src/styles/main.css`
 
 ### Checkpoint: `first-player-choice`
-- [ ] Toggling `First` updates preference without resetting current game; `New Game` starts with chosen player; engine coverage ≥ 90%; DOM tests pass
+- [x] Toggling `First` updates preference without resetting current game; `New Game` starts with chosen player; engine coverage ≥ 90%; DOM tests pass
 
 ### Phase 4: `undo-history`
 - [ ] Task 9: Implement pure algebraic move notation (`src/engine/notation.ts`, `HistoryEntry`) with unit tests

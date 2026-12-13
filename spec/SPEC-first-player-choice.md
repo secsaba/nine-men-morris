@@ -1,6 +1,6 @@
 # Spec Delta: Choice of Who Goes First
 
-Status: proposed
+Status: implemented
 Module ID: `first-player-choice` (see `spec/capability-map.md`)
 Depends on: `ui-focus-tests`
 
