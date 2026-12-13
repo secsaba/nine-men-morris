@@ -221,14 +221,14 @@
 **Description:** Define `HistoryEntry` in `src/engine/types.ts` and implement pure `formatMoveNotation` in `src/engine/notation.ts` using `NODE_LABELS` from `src/engine/board.ts` (`d7`, `d7 ×g4`, `d7–d6`, `d7–d6 ×g4`), verified by dedicated unit tests in `tests/notation.test.ts`.
 
 **Acceptance criteria:**
-- [ ] `src/engine/notation.ts` has zero DOM dependencies and formats placement, placement+capture, slide/fly, and slide/fly+capture accurately using `NODE_LABELS`.
-- [ ] `tests/notation.test.ts` covers all four formatting cases and boundary nodes (`0` = `a7`, `23` = `c4`).
-- [ ] Engine coverage stays ≥ 90% lines/branches including `src/engine/notation.ts`.
+- [x] `src/engine/notation.ts` has zero DOM dependencies and formats placement, placement+capture, slide/fly, and slide/fly+capture accurately using `NODE_LABELS`.
+- [x] `tests/notation.test.ts` covers all four formatting cases and boundary nodes (`0` = `a7`, `23` = `c4`).
+- [x] Engine coverage stays ≥ 90% lines/branches including `src/engine/notation.ts`.
 
 **Verification:**
-- [ ] Tests pass: `npm test -- tests/notation.test.ts`
-- [ ] Build succeeds: `npm run typecheck && npm run lint`
-- [ ] Manual check: Run `npm test -- --coverage` and confirm `src/engine/notation.ts` is 100% covered.
+- [x] Tests pass: `npm test -- tests/notation.test.ts`
+- [x] Build succeeds: `npm run typecheck && npm run lint`
+- [x] Manual check: Run `npm test -- --coverage` and confirm `src/engine/notation.ts` is 100% covered.
 
 **Dependencies:** Task 6
 

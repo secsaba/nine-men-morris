@@ -73,7 +73,7 @@ Final Checkpoint: Fold V2 into SPEC.md & mark delta specs implemented
 - [x] Toggling `First` updates preference without resetting current game; `New Game` starts with chosen player; engine coverage ≥ 90%; DOM tests pass
 
 ### Phase 4: `undo-history`
-- [ ] Task 9: Implement pure algebraic move notation (`src/engine/notation.ts`, `HistoryEntry`) with unit tests
+- [x] Task 9: Implement pure algebraic move notation (`src/engine/notation.ts`, `HistoryEntry`) with unit tests
 - [ ] Task 10: Implement undo snapshot stack and history log in `GameController` with unit tests
 - [ ] Task 11: Add header Undo button and scrollable Move History panel in `src/ui/renderer.ts`, `src/main.ts`, and `src/styles/main.css`
 

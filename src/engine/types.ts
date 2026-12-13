@@ -21,6 +21,16 @@ export interface LastMove {
   readonly captured: NodeId | null;
 }
 
+export interface HistoryEntry {
+  readonly ply: number;
+  readonly player: Player;
+  readonly action: 'place' | 'move' | 'fly';
+  readonly from: NodeId | null;
+  readonly to: NodeId;
+  readonly captured: NodeId | null;
+  readonly notation: string;
+}
+
 export type GameResult =
   | null
   | {
