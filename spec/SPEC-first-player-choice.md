@@ -12,7 +12,7 @@ Changing the first-player toggle sets the preference for the next **New Game** w
 
 ## Current Behavior
 
-See `SPEC.md` (*Core User Experience & Functional Requirements → Phase 1 — Placement* and *Out of Scope (Deferred) → V2 Features*):
+See `SPEC.md` (_Core User Experience & Functional Requirements → Phase 1 — Placement_ and _Out of Scope (Deferred) → V2 Features_):
 
 - `createInitialState()` in `src/engine/rules.ts` always initializes `currentPlayer: 'human'`.
 - `GameController` never schedules a Machine opening move on construction or `newGame()`.

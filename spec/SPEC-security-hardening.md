@@ -13,7 +13,7 @@ Harden the CI/CD pipeline, production static bundle, and Nix development environ
 
 ## Current Behavior
 
-See `SPEC.md` (*Nix Flake Development Environment & GitHub Pages Deployment* and *Out of Scope (Deferred) → Post-Launch Engineering Polish*):
+See `SPEC.md` (_Nix Flake Development Environment & GitHub Pages Deployment_ and _Out of Scope (Deferred) → Post-Launch Engineering Polish_):
 
 - `.github/workflows/deploy.yml` references five actions by mutable major-version tags (`actions/checkout@v4`, `actions/setup-node@v4`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3`, `actions/deploy-pages@v4`).
 - `index.html` and `vite.config.ts` emit no Content Security Policy `<meta>` tag in `dist/index.html`.

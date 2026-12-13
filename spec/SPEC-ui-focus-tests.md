@@ -11,7 +11,7 @@ This also provides the DOM testing foundation for subsequent V2 UI modules (`fir
 
 ## Current Behavior
 
-See `SPEC.md` (*Out of Scope (Deferred) → Post-Launch Engineering Polish*) and `src/ui/renderer.ts`:
+See `SPEC.md` (_Out of Scope (Deferred) → Post-Launch Engineering Polish_) and `src/ui/renderer.ts`:
 
 - `shell.pendingNodeFocus` captures the focused board node selector before re-rendering `shell.arena`, and restores focus when `!view.isMachineThinking && view.game.phase !== 'gameOver'`.
 - However, `shell.pendingNodeFocus` is **not cleared** when:

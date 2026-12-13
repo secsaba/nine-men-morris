@@ -10,7 +10,7 @@ Add **Undo** and an algebraic **Move History** panel so players can review the s
 
 ## Current Behavior
 
-See `SPEC.md` (*Out of Scope (Deferred) → V2 Features*) and `spec/SPEC-first-player-choice.md`:
+See `SPEC.md` (_Out of Scope (Deferred) → V2 Features_) and `spec/SPEC-first-player-choice.md`:
 
 - `GameController` holds only the current `GameState` (`this.game`) with no history stack or move log.
 - Once a move is played, the player cannot step back; the only reset action is **New Game**.
@@ -62,7 +62,7 @@ See `SPEC.md` (*Out of Scope (Deferred) → V2 Features*) and `spec/SPEC-first-p
    - **Undo button**: Add an accessible **Undo** button in the header controls alongside Difficulty, First, and New Game. Set `disabled = !view.canUndo` so it cannot be triggered when no undo snapshot exists.
    - **Move History panel**: Render a compact, scrollable Move History panel below the board arena:
      - Displays numbered turn pairs (`1.`, `2.`, …) in two columns ordered by `view.game.startingPlayer` (`You | Machine` when Human moved first; `Machine | You` when Machine moved first).
-     - Shows an empty-state placeholder (e.g., *"No moves yet"*) before the first move.
+     - Shows an empty-state placeholder (e.g., _"No moves yet"_) before the first move.
      - Auto-scrolls to the newest entry when new moves are appended.
      - Updates immediately on **Undo** and clears on **New Game**.
    - Keep the minimalist SVG board clean (no extra coordinate labels added to the SVG).
