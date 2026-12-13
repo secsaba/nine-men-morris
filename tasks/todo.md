@@ -138,14 +138,14 @@
 **Description:** Extend `GameState` in `src/engine/types.ts` with `readonly startingPlayer: Player` and update `createInitialState(startingPlayer: Player = 'human')` in `src/engine/rules.ts` (defaulting to `'human'` for backward compatibility), plus unit tests in `tests/rules.test.ts` verifying Machine-first initialization and full placement-to-moving transition.
 
 **Acceptance criteria:**
-- [ ] `createInitialState()` defaults to `currentPlayer === 'human'` and `startingPlayer === 'human'`.
-- [ ] `createInitialState('machine')` sets `currentPlayer === 'machine'` and `startingPlayer === 'machine'`.
-- [ ] Placing all 18 pieces when Machine moves first transitions cleanly to `'moving'` with Machine to move next (and `startingPlayer` preserved across all `applyMove` transitions).
+- [x] `createInitialState()` defaults to `currentPlayer === 'human'` and `startingPlayer === 'human'`.
+- [x] `createInitialState('machine')` sets `currentPlayer === 'machine'` and `startingPlayer === 'machine'`.
+- [x] Placing all 18 pieces when Machine moves first transitions cleanly to `'moving'` with Machine to move next (and `startingPlayer` preserved across all `applyMove` transitions).
 
 **Verification:**
-- [ ] Tests pass: `npm test -- tests/rules.test.ts`
-- [ ] Build succeeds: `npm run typecheck && npm run lint`
-- [ ] Manual check: Verify `npm test -- --coverage` stays ≥ 90% on `src/engine/`.
+- [x] Tests pass: `npm test -- tests/rules.test.ts`
+- [x] Build succeeds: `npm run typecheck && npm run lint`
+- [x] Manual check: Verify `npm test -- --coverage` stays ≥ 90% on `src/engine/`.
 
 **Dependencies:** None
 

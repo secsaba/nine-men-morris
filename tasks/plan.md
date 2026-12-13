@@ -65,7 +65,7 @@ Final Checkpoint: Fold V2 into SPEC.md & mark delta specs implemented
 - [x] `npm test` runs `tests/renderer.test.ts` under `happy-dom` alongside Node tests; stale-focus regressions covered; zero runtime dependencies
 
 ### Phase 3: `first-player-choice`
-- [ ] Task 6: Add `startingPlayer` to `GameState` and `createInitialState(startingPlayer)` in `src/engine/`
+- [x] Task 6: Add `startingPlayer` to `GameState` and `createInitialState(startingPlayer)` in `src/engine/`
 - [ ] Task 7: Add `firstPlayer` preference and Machine opening turn scheduling in `GameController`
 - [ ] Task 8: Add accessible `First: You | Machine` header toggle in `src/ui/renderer.ts`, `src/main.ts`, and `src/styles/main.css`
 

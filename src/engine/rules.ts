@@ -28,10 +28,11 @@ export function countPiecesOnBoard(board: readonly Cell[], player: Player): numb
   return count;
 }
 
-export function createInitialState(): GameState {
+export function createInitialState(startingPlayer: Player = 'human'): GameState {
   return {
     board: Array.from({ length: BOARD_SIZE }, () => null),
-    currentPlayer: 'human',
+    currentPlayer: startingPlayer,
+    startingPlayer,
     phase: 'placing',
     pendingCapture: false,
     unplaced: { human: PIECES_PER_PLAYER, machine: PIECES_PER_PLAYER },

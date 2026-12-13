@@ -533,4 +533,41 @@ describe('Movement phase, flying, win and draw detection', () => {
     };
     expect(() => applyMove(overState, { type: 'move', from: 0, to: 1 })).toThrow();
   });
+
+  it('supports choosing startingPlayer in createInitialState and preserves it through moving', () => {
+    const humanFirst = createInitialState();
+    expect(humanFirst.currentPlayer).toBe('human');
+    expect(humanFirst.startingPlayer).toBe('human');
+
+    let state = createInitialState('machine');
+    expect(state.currentPlayer).toBe('machine');
+    expect(state.startingPlayer).toBe('machine');
+    expect(state.phase).toBe('placing');
+    expect(state.unplaced).toEqual({ human: 9, machine: 9 });
+
+    // Place 18 pieces without forming any mills (alternating machine, human)
+    const machineNodes = [0, 2, 4, 6, 9, 11, 13, 15, 16];
+    const humanNodes = [1, 3, 5, 7, 8, 10, 12, 14, 18];
+    for (let i = 0; i < 9; i += 1) {
+      const mNode = machineNodes[i];
+      const hNode = humanNodes[i];
+      if (mNode === undefined || hNode === undefined) {
+        throw new Error('Unexpected missing test node');
+      }
+      expect(state.currentPlayer).toBe('machine');
+      state = applyMove(state, { type: 'place', to: mNode });
+      expect(state.pendingCapture).toBe(false);
+      expect(state.startingPlayer).toBe('machine');
+
+      expect(state.currentPlayer).toBe('human');
+      state = applyMove(state, { type: 'place', to: hNode });
+      expect(state.pendingCapture).toBe(false);
+      expect(state.startingPlayer).toBe('machine');
+    }
+
+    expect(state.phase).toBe('moving');
+    expect(state.currentPlayer).toBe('machine');
+    expect(state.startingPlayer).toBe('machine');
+    expect(state.unplaced).toEqual({ human: 0, machine: 0 });
+  });
 });

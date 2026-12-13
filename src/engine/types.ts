@@ -36,6 +36,7 @@ export type GameResult =
 export interface GameState {
   readonly board: readonly Cell[];
   readonly currentPlayer: Player;
+  readonly startingPlayer: Player;
   readonly phase: Phase;
   readonly pendingCapture: boolean;
   readonly unplaced: Readonly<Record<Player, number>>;
