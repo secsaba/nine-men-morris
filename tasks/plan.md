@@ -50,7 +50,7 @@ Final Checkpoint: Fold V2 into SPEC.md & mark delta specs implemented
 ## Task List
 
 ### Phase 1: `security-hardening`
-- [ ] Task 1: Pin GitHub Actions to verified 40-char commit SHAs in `.github/workflows/deploy.yml`
+- [x] Task 1: Pin GitHub Actions to verified 40-char commit SHAs in `.github/workflows/deploy.yml`
 - [ ] Task 2: Inject strict build-only `<meta>` CSP in `vite.config.ts`
 - [ ] Task 3: Bump `flake.nix` to `nixos-26.11` and refresh `flake.lock`
 

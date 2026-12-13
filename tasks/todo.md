@@ -5,14 +5,14 @@
 **Description:** Replace all five mutable major-version tags (`actions/checkout@v4`, `actions/setup-node@v4`, `actions/configure-pages@v5`, `actions/upload-pages-artifact@v3`, `actions/deploy-pages@v4`) in `.github/workflows/deploy.yml` with verified 40-character commit SHAs and inline `# vX.Y.Z` release comments, preserving minimal job permissions and `persist-credentials: false`.
 
 **Acceptance criteria:**
-- [ ] Every `uses:` entry in `.github/workflows/deploy.yml` references a verified 40-character hexadecimal commit SHA with a `# vX.Y.Z` comment.
-- [ ] Zero unpinned mutable action tags remain in `.github/workflows/deploy.yml`.
-- [ ] Existing job-level `permissions` and `persist-credentials: false` are preserved.
+- [x] Every `uses:` entry in `.github/workflows/deploy.yml` references a verified 40-character hexadecimal commit SHA with a `# vX.Y.Z` comment.
+- [x] Zero unpinned mutable action tags remain in `.github/workflows/deploy.yml`.
+- [x] Existing job-level `permissions` and `persist-credentials: false` are preserved.
 
 **Verification:**
-- [ ] Tests pass: `npm test`
-- [ ] Build succeeds: `npm run typecheck && npm run lint && npm run build`
-- [ ] Manual check: Confirm each SHA matches its upstream GitHub tag commit and YAML syntax is valid.
+- [x] Tests pass: `npm test`
+- [x] Build succeeds: `npm run typecheck && npm run lint && npm run build`
+- [x] Manual check: Confirm each SHA matches its upstream GitHub tag commit and YAML syntax is valid.
 
 **Dependencies:** None
 
