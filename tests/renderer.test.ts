@@ -204,4 +204,73 @@ describe('renderer (DOM)', () => {
     expect(active?.getAttribute('data-node')).toBe('0');
     expect(active?.getAttribute('tabindex')).toBe('0');
   });
+
+  it('does not steal focus from a header control focused during a Machine turn', () => {
+    const callbacks = makeCallbacks();
+    renderApp(root, makeView(), callbacks);
+
+    // User plays via keyboard on board node 3
+    const node3 = root.querySelector<SVGElement>('[data-node="3"]');
+    node3?.focus();
+    expect(document.activeElement).toBe(node3);
+
+    // Machine starts thinking
+    renderApp(
+      root,
+      makeView({
+        game: { ...createInitialState(), currentPlayer: 'machine' },
+        isMachineThinking: true,
+      }),
+      callbacks,
+    );
+
+    // User focuses a header control (Hard difficulty button) while Machine is thinking
+    const hardBtn = root.querySelector<HTMLButtonElement>('[data-difficulty="hard"]');
+    hardBtn?.focus();
+    expect(document.activeElement).toBe(hardBtn);
+
+    // Machine finishes thinking
+    renderApp(
+      root,
+      makeView({
+        game: createInitialState(),
+        isMachineThinking: false,
+      }),
+      callbacks,
+    );
+
+    expect(document.activeElement).toBe(hardBtn);
+  });
+
+  it('clears pendingNodeFocus on gameOver so starting a New Game does not steal focus', () => {
+    const callbacks = makeCallbacks();
+    renderApp(root, makeView(), callbacks);
+
+    // Focus a board node before game ends
+    const node2 = root.querySelector<SVGElement>('[data-node="2"]');
+    node2?.focus();
+    expect(document.activeElement).toBe(node2);
+
+    // Game ends
+    renderApp(
+      root,
+      makeView({
+        game: {
+          ...createInitialState(),
+          phase: 'gameOver',
+          result: { kind: 'win', winner: 'human', reason: 'insufficient-pieces' },
+        },
+      }),
+      callbacks,
+    );
+
+    // User focuses New Game button and starts a fresh game
+    const newGameBtn = root.querySelector<HTMLButtonElement>('[data-action="new-game"]');
+    newGameBtn?.focus();
+    expect(document.activeElement).toBe(newGameBtn);
+
+    renderApp(root, makeView({ game: createInitialState() }), callbacks);
+
+    expect(document.activeElement).toBe(newGameBtn);
+  });
 });

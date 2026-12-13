@@ -491,6 +491,16 @@ function escapeCssValue(value: string): string {
   return value.replace(/["\\]/g, '\\$&');
 }
 
+function isFocusOutsideArena(arena: HTMLElement): boolean {
+  const active = document.activeElement;
+  return (
+    active instanceof Element &&
+    active !== document.body &&
+    active !== document.documentElement &&
+    !arena.contains(active)
+  );
+}
+
 function captureNodeFocusSelector(arena: HTMLElement): string | null {
   const active = document.activeElement;
   if (!(active instanceof Element) || !arena.contains(active)) {
@@ -601,6 +611,17 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   );
 
   root.append(topBar, banner, shell.arena, legend);
+  root.addEventListener('focusin', (event) => {
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target !== document.body &&
+      target !== document.documentElement &&
+      !shell.arena.contains(target)
+    ) {
+      shell.pendingNodeFocus = null;
+    }
+  });
   SHELL_CACHE.set(root, shell);
   return shell;
 }
@@ -620,10 +641,15 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   shell.statusLabel.textContent = status.primary;
   shell.statusHint.textContent = status.hint;
 
-  // Remember board focus across re-renders & Machine thinking transitions
+  // Remember board focus across re-renders & Machine thinking transitions;
+  // clear stale focus on gameOver or when focus intentionally leaves the arena.
   const activeNodeSelector = captureNodeFocusSelector(shell.arena);
-  if (activeNodeSelector !== null) {
+  if (view.game.phase === 'gameOver') {
+    shell.pendingNodeFocus = null;
+  } else if (activeNodeSelector !== null) {
     shell.pendingNodeFocus = activeNodeSelector;
+  } else if (isFocusOutsideArena(shell.arena)) {
+    shell.pendingNodeFocus = null;
   }
 
   const humanPanel = renderPlayerPanel(view, 'human');

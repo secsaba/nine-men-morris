@@ -107,14 +107,14 @@
 **Description:** Write failing DOM tests in `tests/renderer.test.ts` reproducing both stale-focus bugs (focusing a header control during a Machine turn, and starting a New Game after `gameOver`), then update `src/ui/renderer.ts` to clear `shell.pendingNodeFocus` on `view.game.phase === 'gameOver'` and whenever focus intentionally moves outside `shell.arena` (both on `focusin` and during `renderApp`).
 
 **Acceptance criteria:**
-- [ ] Focusing a header control (Difficulty or New Game) during a Machine turn keeps focus on that control after the Machine move renders.
-- [ ] Reaching `gameOver` clears `shell.pendingNodeFocus` so starting a New Game from the header button does not pull focus back onto a stale board node.
-- [ ] Normal keyboard play on the board still restores focus to the board after a Machine turn when focus fell to `document.body`.
+- [x] Focusing a header control (Difficulty or New Game) during a Machine turn keeps focus on that control after the Machine move renders.
+- [x] Reaching `gameOver` clears `shell.pendingNodeFocus` so starting a New Game from the header button does not pull focus back onto a stale board node.
+- [x] Normal keyboard play on the board still restores focus to the board after a Machine turn when focus fell to `document.body`.
 
 **Verification:**
-- [ ] Tests pass: `npm test -- tests/renderer.test.ts`
-- [ ] Build succeeds: `npm run typecheck && npm run lint && npm run build`
-- [ ] Manual check: Review focus behavior in `src/ui/renderer.ts`.
+- [x] Tests pass: `npm test -- tests/renderer.test.ts`
+- [x] Build succeeds: `npm run typecheck && npm run lint && npm run build`
+- [x] Manual check: Review focus behavior in `src/ui/renderer.ts`.
 
 **Dependencies:** Task 4
 
@@ -127,9 +127,9 @@
 ---
 
 ## Checkpoint: After Tasks 4–5 (`ui-focus-tests`)
-- [ ] All `tests/renderer.test.ts` DOM tests pass under `happy-dom`
-- [ ] Both stale-focus edge cases are fixed and regression-tested
-- [ ] `npm run typecheck && npm run lint && npm test -- --coverage && npm run build` passes cleanly
+- [x] All `tests/renderer.test.ts` DOM tests pass under `happy-dom`
+- [x] Both stale-focus edge cases are fixed and regression-tested
+- [x] `npm run typecheck && npm run lint && npm test -- --coverage && npm run build` passes cleanly
 
 ---
 

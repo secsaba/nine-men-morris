@@ -1,6 +1,6 @@
 # Spec Delta: UI Focus Fix & DOM Unit Tests
 
-Status: proposed
+Status: implemented
 Module ID: `ui-focus-tests` (see `spec/capability-map.md`)
 
 ## Objective

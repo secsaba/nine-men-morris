@@ -59,10 +59,10 @@ Final Checkpoint: Fold V2 into SPEC.md & mark delta specs implemented
 
 ### Phase 2: `ui-focus-tests`
 - [x] Task 4: Add `happy-dom` devDependency and baseline DOM unit tests in `tests/renderer.test.ts`
-- [ ] Task 5: Clear stale `pendingNodeFocus` on `gameOver` and outside-arena focus in `src/ui/renderer.ts`
+- [x] Task 5: Clear stale `pendingNodeFocus` on `gameOver` and outside-arena focus in `src/ui/renderer.ts`
 
 ### Checkpoint: `ui-focus-tests`
-- [ ] `npm test` runs `tests/renderer.test.ts` under `happy-dom` alongside Node tests; stale-focus regressions covered; zero runtime dependencies
+- [x] `npm test` runs `tests/renderer.test.ts` under `happy-dom` alongside Node tests; stale-focus regressions covered; zero runtime dependencies
 
 ### Phase 3: `first-player-choice`
 - [ ] Task 6: Add `startingPlayer` to `GameState` and `createInitialState(startingPlayer)` in `src/engine/`
