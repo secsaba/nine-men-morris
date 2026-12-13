@@ -37,8 +37,8 @@ Build a clean, aesthetic, playable **Nine Men's Morris** web game hosted on **Gi
    - **Status, Controls & Move History**: Compact header/panel displaying current turn, current phase/prompt (e.g., *"Your turn — place a piece"*, *"Mill! Choose a machine piece to remove"*, *"Machine is thinking..."*), difficulty selector, **First: You | Machine** selector (applied on next New Game), **Undo** button (rewinding to the Human's previous decision point across normal turns, pending capture, Machine thinking, and gameOver), New Game button, and a scrollable algebraic **Move History** panel (`d7`, `d7 ×g4`, `d7–d6`, `d7–d6 ×g4`) below the board.
 
 4. **Nix Flake Development Environment & GitHub Pages Deployment**
-   - `flake.nix` provides a reproducible `devShell` (`nix develop`) pinned to `nixos-26.11` with Node.js 22 LTS and git.
-   - GitHub Actions workflow (`.github/workflows/deploy.yml`, with all actions pinned to immutable commit SHAs) runs lint/tests, builds the static bundle (`base: './'` + strict production `<meta>` CSP), and deploys `dist/` to GitHub Pages on pushes to `main`.
+   - `flake.nix` provides a reproducible `devShell` (`nix develop`) pinned to `nixos-26.11` with Node.js 24 LTS and git.
+   - GitHub Actions workflow (`.github/workflows/deploy.yml`, with all actions pinned to verified `node24` immutable commit SHAs and `node-version: 24`) runs lint/tests, builds the static bundle (`base: './'` + strict production `<meta>` CSP), and deploys `dist/` to GitHub Pages on pushes to `main`.
 
 ---
 
@@ -56,7 +56,7 @@ Build a clean, aesthetic, playable **Nine Men's Morris** web game hosted on **Gi
 
 ## Commands
 
-All commands run inside `nix develop` (or any environment with Node.js 22+):
+All commands run inside `nix develop` (or any environment with Node.js 24+):
 
 ```bash
 # Enter reproducible dev shell
@@ -96,7 +96,7 @@ npm run preview
 
 ```text
 nine-men-morris/
-├── flake.nix                  # Nix flake devShell (Node.js 22, npm, tools)
+├── flake.nix                  # Nix flake devShell (Node.js 24, npm, tools)
 ├── flake.lock                 # Pinned Nix inputs
 ├── index.html                 # Entry HTML shell
 ├── package.json               # Scripts & devDependencies

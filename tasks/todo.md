@@ -59,14 +59,14 @@ Plan: `tasks/plan.md`
 **Description:** Update stale Node.js 22 references in `README.md` to Node.js 24, fold the Node.js 24 update into `SPEC.md`, mark `SPEC-node-24-upgrade.md` as `Status: implemented`, and run non-regression verification (`npm run typecheck`, `npm run lint`, `npm test -- --coverage`, `npm run build` where available) plus a final `git diff` review.
 
 **Acceptance criteria:**
-- [ ] `README.md` references Node.js 24 with no remaining Node.js 22 references
-- [ ] `SPEC.md` reflects Node.js 24 in its Nix flake, Commands, and Project Structure sections
-- [ ] `SPEC-node-24-upgrade.md` is updated to `Status: implemented`
-- [ ] Zero changes to `src/`, `tests/`, or `package.json`
+- [x] `README.md` references Node.js 24 with no remaining Node.js 22 references
+- [x] `SPEC.md` reflects Node.js 24 in its Nix flake, Commands, and Project Structure sections
+- [x] `SPEC-node-24-upgrade.md` is updated to `Status: implemented`
+- [x] Zero changes to `src/`, `tests/`, or `package.json`
 
 **Verification:**
-- [ ] Search check: `grep -rn "nodejs_22\|Node.js 22\|node-version: 22" .` returns no active references (outside historical `spec/` or `tasks/` records)
-- [ ] Build & test check: run `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` (or note if blocked by local environment for CI verification on push)
+- [x] Search check: `grep -rn "nodejs_22\|Node.js 22\|node-version: 22" .` returns no active references (outside historical `spec/` or `tasks/` records)
+- [x] Build & test check: run `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` (or note if blocked by local environment for CI verification on push)
 
 **Dependencies:** Task 1, Task 2
 
@@ -80,5 +80,5 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: Complete
-- [ ] All acceptance criteria in `SPEC-node-24-upgrade.md` satisfied
-- [ ] Ready for human review and push to verify zero Node.js 20 warnings in GitHub Actions
+- [x] All acceptance criteria in `SPEC-node-24-upgrade.md` satisfied
+- [x] Ready for human review and push to verify zero Node.js 20 warnings in GitHub Actions

@@ -23,12 +23,12 @@ Eliminate GitHub Actions Node.js 20 deprecation warnings and standardize the ent
 - [x] `flake.nix` uses `nodejs_24` cleanly
 
 ### Phase 2: Documentation & Spec Closure
-- [ ] Task 3: Update `README.md`, fold Node.js 24 into `SPEC.md`, and mark `SPEC-node-24-upgrade.md` implemented
+- [x] Task 3: Update `README.md`, fold Node.js 24 into `SPEC.md`, and mark `SPEC-node-24-upgrade.md` implemented
 
 ### Checkpoint: Complete
-- [ ] All acceptance criteria in `SPEC-node-24-upgrade.md` are met
-- [ ] Zero unintended changes to `src/`, `tests/`, or `package.json`
-- [ ] Ready for review and push to verify zero Node.js 20 annotations in GitHub Actions
+- [x] All acceptance criteria in `SPEC-node-24-upgrade.md` are met
+- [x] Zero unintended changes to `src/`, `tests/`, or `package.json`
+- [x] Ready for review and push to verify zero Node.js 20 annotations in GitHub Actions
 
 ## Risks and Mitigations
 

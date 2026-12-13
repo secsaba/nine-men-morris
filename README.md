@@ -19,7 +19,7 @@ A minimalist, static web implementation of **Nine Men's Morris** playable agains
 ## Development (Nix Flake)
 
 ```bash
-# Enter the reproducible Node.js 22 dev shell
+# Enter the reproducible Node.js 24 dev shell
 nix develop
 
 # Install dependencies

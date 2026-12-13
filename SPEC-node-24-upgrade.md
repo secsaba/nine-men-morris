@@ -1,6 +1,6 @@
 # Spec Delta: Standardize on Node.js 24 Across Nix Flake and GitHub Actions
 
-Status: proposed
+Status: implemented
 
 ## Objective
 
@@ -8,7 +8,7 @@ Eliminate GitHub Actions Node.js 20 deprecation warnings and standardize the ent
 
 ## Current Behavior
 
-See `SPEC.md` (*Core User Experience & Functional Requirements §4*, *Tech Stack*, *Commands*, and *Project Structure*):
+See `SPEC.md` (_Core User Experience & Functional Requirements §4_, _Tech Stack_, _Commands_, and _Project Structure_):
 
 - `.github/workflows/deploy.yml` pins five GitHub Actions to SHA releases whose internal runtime targets the deprecated `node20`:
   - `actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0`
