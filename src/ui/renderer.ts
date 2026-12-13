@@ -9,6 +9,7 @@ import type {
   NodeId,
   Player,
 } from '../engine/types';
+import { renderHistoryPanel } from './historyPanel';
 
 export interface ViewState {
   readonly game: GameState;
@@ -544,71 +545,28 @@ function createLegendItem(swatchClass: string, text: string): HTMLElement {
   return item;
 }
 
-function renderHistoryPanel(panel: HTMLElement, view: ViewState): void {
-  panel.replaceChildren();
-
-  const header = document.createElement('div');
-  header.className = 'history-header';
-  const title = document.createElement('h2');
-  title.className = 'history-title';
-  title.textContent = 'Move History';
-  const count = document.createElement('span');
-  count.className = 'history-count';
-  const plyCount = view.history.length;
-  count.textContent = plyCount === 1 ? '1 move' : `${plyCount} moves`;
-  header.append(title, count);
-  panel.appendChild(header);
-
-  if (plyCount === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'history-empty';
-    empty.textContent = 'No moves yet';
-    panel.appendChild(empty);
+function restoreBoardFocus(shell: AppShell, view: ViewState): void {
+  if (shell.pendingNodeFocus === null || view.isMachineThinking || view.game.phase === 'gameOver') {
     return;
   }
 
-  const firstLabel = view.game.startingPlayer === 'human' ? 'You' : 'Machine';
-  const secondLabel = view.game.startingPlayer === 'human' ? 'Machine' : 'You';
-
-  const colHeaders = document.createElement('div');
-  colHeaders.className = 'history-columns';
-  for (const label of ['#', firstLabel, secondLabel]) {
-    const col = document.createElement('span');
-    col.className = 'history-col-header';
-    col.textContent = label;
-    colHeaders.appendChild(col);
-  }
-  panel.appendChild(colHeaders);
-
-  const list = document.createElement('ol');
-  list.className = 'history-list';
-
-  for (let i = 0; i < plyCount; i += 2) {
-    const first = view.history[i];
-    const second = view.history[i + 1];
-    if (!first) continue;
-
-    const row = document.createElement('li');
-    row.className = 'history-row';
-
-    const num = document.createElement('span');
-    num.className = 'history-turn-num';
-    num.textContent = `${Math.floor(i / 2) + 1}.`;
-
-    const firstMove = document.createElement('span');
-    firstMove.className = 'history-move';
-    firstMove.textContent = first.notation;
-
-    const secondMove = document.createElement('span');
-    secondMove.className = 'history-move';
-    secondMove.textContent = second ? second.notation : '—';
-
-    row.append(num, firstMove, secondMove);
-    list.appendChild(row);
+  const target = shell.arena.querySelector(shell.pendingNodeFocus);
+  if (
+    (target instanceof HTMLElement || target instanceof SVGElement) &&
+    target.getAttribute('tabindex') !== '-1'
+  ) {
+    target.focus();
+    shell.pendingNodeFocus = null;
+    return;
   }
 
-  panel.appendChild(list);
-  list.scrollTop = list.scrollHeight;
+  const fallback = shell.arena.querySelector<HTMLElement | SVGElement>(
+    '.node-group--interactive[tabindex="0"]',
+  );
+  if (fallback) {
+    fallback.focus();
+    shell.pendingNodeFocus = null;
+  }
 }
 
 function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
@@ -791,32 +749,10 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
 
   shell.arena.replaceChildren(humanPanel, boardCard, machinePanel);
   if (shell.lastHistory !== view.history || shell.lastStartingPlayer !== view.game.startingPlayer) {
-    renderHistoryPanel(shell.historyPanel, view);
+    renderHistoryPanel(shell.historyPanel, view.history, view.game.startingPlayer);
     shell.lastHistory = view.history;
     shell.lastStartingPlayer = view.game.startingPlayer;
   }
 
-  // Restore keyboard focus to the board when interactive nodes are available
-  if (
-    shell.pendingNodeFocus !== null &&
-    !view.isMachineThinking &&
-    view.game.phase !== 'gameOver'
-  ) {
-    const target = shell.arena.querySelector(shell.pendingNodeFocus);
-    if (
-      (target instanceof HTMLElement || target instanceof SVGElement) &&
-      target.getAttribute('tabindex') !== '-1'
-    ) {
-      target.focus();
-      shell.pendingNodeFocus = null;
-    } else {
-      const fallback = shell.arena.querySelector<HTMLElement | SVGElement>(
-        '.node-group--interactive[tabindex="0"]',
-      );
-      if (fallback) {
-        fallback.focus();
-        shell.pendingNodeFocus = null;
-      }
-    }
-  }
+  restoreBoardFocus(shell, view);
 }

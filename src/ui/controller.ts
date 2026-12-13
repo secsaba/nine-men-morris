@@ -44,11 +44,7 @@ export class GameController {
     this.aiDelayMs = options.aiDelayMs ?? 300;
     this.aiCaptureDelayMs = options.aiCaptureDelayMs ?? 360;
     this.onRender = options.onRender;
-    if (this.game.phase !== 'gameOver' && this.game.currentPlayer === 'machine') {
-      this.scheduleMachineStep(this.aiDelayMs);
-    } else {
-      this.emit();
-    }
+    this.syncTurn();
   }
 
   public getViewState(): ViewState {
@@ -95,9 +91,7 @@ export class GameController {
       if (!capturable.includes(node)) {
         return;
       }
-      this.commitMove({ type: 'capture', target: node });
-      this.selectedNode = null;
-      this.afterHumanAction();
+      this.applyHumanMove({ type: 'capture', target: node });
       return;
     }
 
@@ -106,9 +100,7 @@ export class GameController {
         return;
       }
       this.pushUndoSnapshot();
-      this.commitMove({ type: 'place', to: node });
-      this.selectedNode = null;
-      this.afterHumanAction();
+      this.applyHumanMove({ type: 'place', to: node });
       return;
     }
 
@@ -117,13 +109,11 @@ export class GameController {
       const legalDestinations = getLegalDestinations(this.game, this.selectedNode);
       if (legalDestinations.includes(node)) {
         this.pushUndoSnapshot();
-        this.commitMove({
+        this.applyHumanMove({
           type: 'move',
           from: this.selectedNode,
           to: node,
         });
-        this.selectedNode = null;
-        this.afterHumanAction();
         return;
       }
     }
@@ -170,18 +160,20 @@ export class GameController {
     this.isMachineThinking = false;
     this.history = [];
     this.undoStack = [];
-    if (this.game.currentPlayer === 'machine') {
-      this.scheduleMachineStep(this.aiDelayMs);
-    } else {
-      this.emit();
-    }
+    this.syncTurn();
   }
 
   public destroy(): void {
     this.clearTimer();
   }
 
-  private afterHumanAction(): void {
+  private applyHumanMove(move: Move): void {
+    this.commitMove(move);
+    this.selectedNode = null;
+    this.syncTurn();
+  }
+
+  private syncTurn(): void {
     if (this.game.phase !== 'gameOver' && this.game.currentPlayer === 'machine') {
       this.scheduleMachineStep(this.aiDelayMs);
     } else {
