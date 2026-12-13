@@ -397,6 +397,38 @@ describe('renderer (DOM)', () => {
     expect(machineFirstHeaders).toEqual(['#', 'Machine', 'You']);
     expect(root.querySelectorAll('.history-row')).toHaveLength(1);
     expect(root.querySelector('.history-row')?.textContent).toContain('d6');
+
+    // Re-rendering with the same history reference and startingPlayer preserves the list node
+    const existingList = root.querySelector('.history-list');
+    const sameHistory = [
+      {
+        ply: 1,
+        player: 'machine' as const,
+        action: 'place' as const,
+        from: null,
+        to: 9,
+        captured: null,
+        notation: 'd6',
+      },
+    ];
+    renderApp(
+      root,
+      makeView({ game: createInitialState('machine'), history: sameHistory }),
+      callbacks,
+    );
+    const listAfterFirst = root.querySelector('.history-list');
+    expect(listAfterFirst).not.toBe(existingList);
+
+    renderApp(
+      root,
+      makeView({
+        game: createInitialState('machine'),
+        difficulty: 'hard',
+        history: sameHistory,
+      }),
+      callbacks,
+    );
+    expect(root.querySelector('.history-list')).toBe(listAfterFirst);
   });
 
   it('integrates bootstrap + GameController + renderer across play, undo, first-player switch, and new game', () => {

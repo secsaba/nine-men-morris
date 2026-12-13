@@ -173,6 +173,22 @@ describe('GameController interactions', () => {
     expect(afterMachine.game.currentPlayer).toBe('human');
     expect(afterMachine.game.captured.machine).toBe(1);
     expect(afterMachine.game.lastMove?.captured).not.toBeNull();
+    // Both Human's mill+capture and Machine's 2-step mill+capture collapse into 1 entry each
+    expect(afterMachine.history).toHaveLength(2);
+    expect(afterMachine.history[0]?.notation).toContain('×');
+    expect(afterMachine.history[1]?.notation).toContain('×');
+
+    // Undoing mid-capture-chain cancels Machine's follow-up capture timer cleanly
+    controller.undo();
+    controller.selectNode(2);
+    controller.selectNode(21);
+    vi.advanceTimersByTime(100); // Machine forms mill, capture timer pending
+    expect(views.at(-1)!.game.pendingCapture).toBe(true);
+    controller.undo();
+    vi.advanceTimersByTime(300); // Follow-up capture timer must not fire
+    expect(views.at(-1)!.isMachineThinking).toBe(false);
+    expect(views.at(-1)!.game).toEqual(state);
+    expect(views.at(-1)!.history).toEqual([]);
   });
 
   it('updates difficulty, cancels pending timers on New Game and destroy', () => {

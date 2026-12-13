@@ -494,6 +494,8 @@ interface AppShell {
   readonly statusHint: HTMLSpanElement;
   readonly arena: HTMLDivElement;
   readonly historyPanel: HTMLElement;
+  lastHistory: readonly HistoryEntry[] | null;
+  lastStartingPlayer: Player | null;
   callbacks: RendererCallbacks;
   pendingNodeFocus: string | null;
 }
@@ -507,14 +509,17 @@ function escapeCssValue(value: string): string {
   return value.replace(/["\\]/g, '\\$&');
 }
 
-function isFocusOutsideArena(arena: HTMLElement): boolean {
-  const active = document.activeElement;
+function isOutsideArenaElement(el: unknown, arena: HTMLElement): boolean {
   return (
-    active instanceof Element &&
-    active !== document.body &&
-    active !== document.documentElement &&
-    !arena.contains(active)
+    el instanceof Element &&
+    el !== document.body &&
+    el !== document.documentElement &&
+    !arena.contains(el)
   );
+}
+
+function isFocusOutsideArena(arena: HTMLElement): boolean {
+  return isOutsideArenaElement(document.activeElement, arena);
 }
 
 function captureNodeFocusSelector(arena: HTMLElement): string | null {
@@ -657,6 +662,8 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     statusHint: document.createElement('span'),
     arena: document.createElement('div'),
     historyPanel,
+    lastHistory: null,
+    lastStartingPlayer: null,
     callbacks,
     pendingNodeFocus: null,
   };
@@ -738,13 +745,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
 
   root.append(topBar, banner, shell.arena, historyPanel, legend);
   root.addEventListener('focusin', (event) => {
-    const target = event.target;
-    if (
-      target instanceof Element &&
-      target !== document.body &&
-      target !== document.documentElement &&
-      !shell.arena.contains(target)
-    ) {
+    if (isOutsideArenaElement(event.target, shell.arena)) {
       shell.pendingNodeFocus = null;
     }
   });
@@ -789,7 +790,11 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   const machinePanel = renderPlayerPanel(view, 'machine');
 
   shell.arena.replaceChildren(humanPanel, boardCard, machinePanel);
-  renderHistoryPanel(shell.historyPanel, view);
+  if (shell.lastHistory !== view.history || shell.lastStartingPlayer !== view.game.startingPlayer) {
+    renderHistoryPanel(shell.historyPanel, view);
+    shell.lastHistory = view.history;
+    shell.lastStartingPlayer = view.game.startingPlayer;
+  }
 
   // Restore keyboard focus to the board when interactive nodes are available
   if (
