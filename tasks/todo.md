@@ -1,6 +1,6 @@
 # Tasks: Standardize on Node.js 24 Across Nix Flake and GitHub Actions
 
-Source spec: `SPEC-node-24-upgrade.md`
+Source spec: `spec/SPEC-node-24-upgrade.md`
 Plan: `tasks/plan.md`
 
 ## Task 1: Upgrade GitHub Actions to verified `node24` SHAs and `node-version: 24`
@@ -56,12 +56,12 @@ Plan: `tasks/plan.md`
 
 ## Task 3: Update documentation, fold delta into `SPEC.md`, and run final verification
 
-**Description:** Update stale Node.js 22 references in `README.md` to Node.js 24, fold the Node.js 24 update into `SPEC.md`, mark `SPEC-node-24-upgrade.md` as `Status: implemented`, and run non-regression verification (`npm run typecheck`, `npm run lint`, `npm test -- --coverage`, `npm run build` where available) plus a final `git diff` review.
+**Description:** Update stale Node.js 22 references in `README.md` to Node.js 24, fold the Node.js 24 update into `SPEC.md`, mark `spec/SPEC-node-24-upgrade.md` as `Status: implemented`, and run non-regression verification (`npm run typecheck`, `npm run lint`, `npm test -- --coverage`, `npm run build` where available) plus a final `git diff` review.
 
 **Acceptance criteria:**
 - [x] `README.md` references Node.js 24 with no remaining Node.js 22 references
 - [x] `SPEC.md` reflects Node.js 24 in its Nix flake, Commands, and Project Structure sections
-- [x] `SPEC-node-24-upgrade.md` is updated to `Status: implemented`
+- [x] `spec/SPEC-node-24-upgrade.md` is updated to `Status: implemented`
 - [x] Zero changes to `src/`, `tests/`, or `package.json`
 
 **Verification:**
@@ -73,12 +73,12 @@ Plan: `tasks/plan.md`
 **Files likely touched:**
 - `README.md`
 - `SPEC.md`
-- `SPEC-node-24-upgrade.md`
+- `spec/SPEC-node-24-upgrade.md`
 
 **Estimated scope:** Small (3 files)
 
 ---
 
 ## Checkpoint: Complete
-- [x] All acceptance criteria in `SPEC-node-24-upgrade.md` satisfied
+- [x] All acceptance criteria in `spec/SPEC-node-24-upgrade.md` satisfied
 - [x] Ready for human review and push to verify zero Node.js 20 warnings in GitHub Actions

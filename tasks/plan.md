@@ -1,6 +1,6 @@
 # Implementation Plan: Standardize on Node.js 24 Across Nix Flake and GitHub Actions
 
-Source spec: `SPEC-node-24-upgrade.md`
+Source spec: `spec/SPEC-node-24-upgrade.md`
 
 ## Overview
 
@@ -23,10 +23,10 @@ Eliminate GitHub Actions Node.js 20 deprecation warnings and standardize the ent
 - [x] `flake.nix` uses `nodejs_24` cleanly
 
 ### Phase 2: Documentation & Spec Closure
-- [x] Task 3: Update `README.md`, fold Node.js 24 into `SPEC.md`, and mark `SPEC-node-24-upgrade.md` implemented
+- [x] Task 3: Update `README.md`, fold Node.js 24 into `SPEC.md`, and mark `spec/SPEC-node-24-upgrade.md` implemented
 
 ### Checkpoint: Complete
-- [x] All acceptance criteria in `SPEC-node-24-upgrade.md` are met
+- [x] All acceptance criteria in `spec/SPEC-node-24-upgrade.md` are met
 - [x] Zero unintended changes to `src/`, `tests/`, or `package.json`
 - [x] Ready for review and push to verify zero Node.js 20 annotations in GitHub Actions
 
