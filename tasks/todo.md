@@ -246,14 +246,14 @@
 **Description:** Add an immutable undo snapshot stack (`{ game, history }`) and `history: readonly HistoryEntry[]` to `GameController` (`src/ui/controller.ts`), exposing `canUndo` and `history` on `ViewState` and `undo(): void` on `GameController`. Handle all edge cases (normal turn, `pendingCapture`, Machine thinking, `gameOver`, Machine-first opening boundary, and `newGame()` reset) with comprehensive tests in `tests/controller.test.ts`.
 
 **Acceptance criteria:**
-- [ ] `canUndo` is `false` on a fresh game and after Machine's opening move when `startingPlayer === 'machine'`, and `true` after Human's first placement/move.
-- [ ] `undo()` cancels any pending Machine timer, clears `selectedNode`, and restores exact `GameState` (including `positionCounts` and `halfMovesSinceCapture`) and `history` across normal turn, `pendingCapture`, Machine thinking, and `gameOver`.
-- [ ] A move that forms a mill and captures is recorded as a single `HistoryEntry` with `captured` populated once the capture resolves; `newGame()` clears both stack and history.
+- [x] `canUndo` is `false` on a fresh game and after Machine's opening move when `startingPlayer === 'machine'`, and `true` after Human's first placement/move.
+- [x] `undo()` cancels any pending Machine timer, clears `selectedNode`, and restores exact `GameState` (including `positionCounts` and `halfMovesSinceCapture`) and `history` across normal turn, `pendingCapture`, Machine thinking, and `gameOver`.
+- [x] A move that forms a mill and captures is recorded as a single `HistoryEntry` with `captured` populated once the capture resolves; `newGame()` clears both stack and history.
 
 **Verification:**
-- [ ] Tests pass: `npm test -- tests/controller.test.ts`
-- [ ] Build succeeds: `npm run typecheck && npm run lint`
-- [ ] Manual check: Confirm with fake timers that no stray Machine move fires after `undo()` during Machine thinking.
+- [x] Tests pass: `npm test -- tests/controller.test.ts`
+- [x] Build succeeds: `npm run typecheck && npm run lint`
+- [x] Manual check: Confirm with fake timers that no stray Machine move fires after `undo()` during Machine thinking.
 
 **Dependencies:** Task 7, Task 9
 

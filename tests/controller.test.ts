@@ -274,4 +274,155 @@ describe('GameController interactions', () => {
     expect(views.at(-1)!.game.unplaced.machine).toBe(8);
     controller.destroy();
   });
+
+  it('tracks move history and undoes a full Human+Machine round-trip cleanly', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    const initial = views.at(-1)!;
+    expect(initial.canUndo).toBe(false);
+    expect(initial.history).toEqual([]);
+
+    controller.selectNode(1); // d7
+    vi.advanceTimersByTime(120);
+
+    const afterRound = views.at(-1)!;
+    expect(afterRound.canUndo).toBe(true);
+    expect(afterRound.history).toHaveLength(2);
+    expect(afterRound.history[0]?.player).toBe('human');
+    expect(afterRound.history[0]?.notation).toBe('d7');
+    expect(afterRound.history[1]?.player).toBe('machine');
+
+    controller.undo();
+    const afterUndo = views.at(-1)!;
+    expect(afterUndo.canUndo).toBe(false);
+    expect(afterUndo.history).toEqual([]);
+    expect(afterUndo.game).toEqual(initial.game);
+    controller.destroy();
+  });
+
+  it('keeps canUndo false after Machine opening move when Machine starts first', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      initialFirstPlayer: 'machine',
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    vi.advanceTimersByTime(120);
+    const afterOpening = views.at(-1)!;
+    expect(afterOpening.canUndo).toBe(false);
+    expect(afterOpening.history).toHaveLength(1);
+    expect(afterOpening.history[0]?.player).toBe('machine');
+
+    // Undo is a no-op before Human has moved
+    const countBefore = views.length;
+    controller.undo();
+    expect(views.length).toBe(countBefore);
+    controller.destroy();
+  });
+
+  it('combines mill + capture into one history entry and supports undo during pendingCapture and Machine thinking', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        8: 'machine',
+        9: 'machine',
+      }),
+      phase: 'placing',
+      currentPlayer: 'human',
+      unplaced: { human: 7, machine: 7 },
+    };
+
+    const controller = new GameController({
+      initialState: state,
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    // Human forms mill [0,1,2] by placing at 2 (g7)
+    controller.selectNode(2);
+    expect(views.at(-1)!.game.pendingCapture).toBe(true);
+    expect(views.at(-1)!.history).toHaveLength(1);
+    expect(views.at(-1)!.history[0]?.notation).toBe('g7');
+
+    // Undo during pendingCapture reverts the mill-forming placement
+    controller.undo();
+    expect(views.at(-1)!.game).toEqual(state);
+    expect(views.at(-1)!.history).toEqual([]);
+    expect(views.at(-1)!.canUndo).toBe(false);
+
+    // Re-play mill + capture (8 = b6), then undo while Machine is thinking
+    controller.selectNode(2);
+    controller.selectNode(8);
+    const whileThinking = views.at(-1)!;
+    expect(whileThinking.isMachineThinking).toBe(true);
+    expect(whileThinking.history).toHaveLength(1);
+    expect(whileThinking.history[0]?.notation).toBe('g7 ×b6');
+
+    controller.undo();
+    vi.advanceTimersByTime(300);
+    const afterCancelUndo = views.at(-1)!;
+    expect(afterCancelUndo.isMachineThinking).toBe(false);
+    expect(afterCancelUndo.game).toEqual(state);
+    expect(afterCancelUndo.history).toEqual([]);
+    controller.destroy();
+  });
+
+  it('allows undo from gameOver and clears history on newGame', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    // Human forms mill [0,1,2] by sliding 7 -> 0, then captures one of Machine's 3 pieces -> Human wins
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        7: 'human',
+        1: 'human',
+        2: 'human',
+        4: 'human',
+        8: 'machine',
+        10: 'machine',
+        12: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    const controller = new GameController({
+      initialState: state,
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    controller.selectNode(7);
+    controller.selectNode(0);
+    controller.selectNode(8);
+    expect(views.at(-1)!.game.phase).toBe('gameOver');
+    expect(views.at(-1)!.canUndo).toBe(true);
+    expect(views.at(-1)!.history).toHaveLength(1);
+    expect(views.at(-1)!.history[0]?.notation).toBe('a4–a7 ×b6');
+
+    controller.undo();
+    expect(views.at(-1)!.game).toEqual(state);
+    expect(views.at(-1)!.game.phase).toBe('moving');
+    expect(views.at(-1)!.history).toEqual([]);
+
+    // Play again and verify newGame clears history and undo stack
+    controller.selectNode(7);
+    controller.selectNode(0);
+    controller.newGame();
+    expect(views.at(-1)!.canUndo).toBe(false);
+    expect(views.at(-1)!.history).toEqual([]);
+    controller.destroy();
+  });
 });

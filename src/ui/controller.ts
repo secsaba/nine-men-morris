@@ -1,12 +1,18 @@
 import { chooseAiMove } from '../engine/ai';
+import { formatMoveNotation } from '../engine/notation';
 import {
   applyMove,
   createInitialState,
   getCapturableNodes,
   getLegalDestinations,
 } from '../engine/rules';
-import type { Difficulty, GameState, NodeId, Player } from '../engine/types';
+import type { Difficulty, GameState, HistoryEntry, Move, NodeId, Player } from '../engine/types';
 import type { ViewState } from './renderer';
+
+interface UndoSnapshot {
+  readonly game: GameState;
+  readonly history: readonly HistoryEntry[];
+}
 
 export interface ControllerOptions {
   readonly initialState?: GameState;
@@ -23,6 +29,8 @@ export class GameController {
   private firstPlayer: Player;
   private selectedNode: NodeId | null = null;
   private isMachineThinking = false;
+  private history: readonly HistoryEntry[] = [];
+  private undoStack: UndoSnapshot[] = [];
   private pendingTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly aiDelayMs: number;
   private readonly aiCaptureDelayMs: number;
@@ -68,6 +76,8 @@ export class GameController {
       legalDestinations,
       capturableNodes,
       isMachineThinking: this.isMachineThinking,
+      canUndo: this.undoStack.length > 0,
+      history: this.history,
     };
   }
 
@@ -85,7 +95,7 @@ export class GameController {
       if (!capturable.includes(node)) {
         return;
       }
-      this.game = applyMove(this.game, { type: 'capture', target: node });
+      this.commitMove({ type: 'capture', target: node });
       this.selectedNode = null;
       this.afterHumanAction();
       return;
@@ -95,7 +105,8 @@ export class GameController {
       if (this.game.board[node] !== null) {
         return;
       }
-      this.game = applyMove(this.game, { type: 'place', to: node });
+      this.pushUndoSnapshot();
+      this.commitMove({ type: 'place', to: node });
       this.selectedNode = null;
       this.afterHumanAction();
       return;
@@ -105,7 +116,8 @@ export class GameController {
     if (this.selectedNode !== null) {
       const legalDestinations = getLegalDestinations(this.game, this.selectedNode);
       if (legalDestinations.includes(node)) {
-        this.game = applyMove(this.game, {
+        this.pushUndoSnapshot();
+        this.commitMove({
           type: 'move',
           from: this.selectedNode,
           to: node,
@@ -138,11 +150,26 @@ export class GameController {
     this.emit();
   }
 
+  public undo(): void {
+    const snapshot = this.undoStack.pop();
+    if (!snapshot) {
+      return;
+    }
+    this.clearTimer();
+    this.isMachineThinking = false;
+    this.selectedNode = null;
+    this.game = snapshot.game;
+    this.history = snapshot.history;
+    this.emit();
+  }
+
   public newGame(): void {
     this.clearTimer();
     this.game = createInitialState(this.firstPlayer);
     this.selectedNode = null;
     this.isMachineThinking = false;
+    this.history = [];
+    this.undoStack = [];
     if (this.game.currentPlayer === 'machine') {
       this.scheduleMachineStep(this.aiDelayMs);
     } else {
@@ -182,9 +209,9 @@ export class GameController {
         return;
       }
 
-      this.game = applyMove(this.game, move);
+      const nextGame = this.commitMove(move);
 
-      if (this.game.phase !== 'gameOver' && this.game.currentPlayer === 'machine') {
+      if (nextGame.phase !== 'gameOver' && nextGame.currentPlayer === 'machine') {
         // Machine formed a mill and needs to execute a follow-up capture
         this.scheduleMachineStep(this.aiCaptureDelayMs);
       } else {
@@ -192,6 +219,47 @@ export class GameController {
         this.emit();
       }
     }, delayMs);
+  }
+
+  private pushUndoSnapshot(): void {
+    this.undoStack.push({
+      game: this.game,
+      history: this.history,
+    });
+  }
+
+  private commitMove(move: Move): GameState {
+    const nextGame = applyMove(this.game, move);
+    this.game = nextGame;
+    const last = nextGame.lastMove;
+    if (last === null) {
+      return nextGame;
+    }
+
+    if (move.type === 'capture' && this.history.length > 0) {
+      const prev = this.history[this.history.length - 1];
+      if (prev) {
+        const updated: HistoryEntry = {
+          ...prev,
+          captured: last.captured,
+          notation: formatMoveNotation(last),
+        };
+        this.history = [...this.history.slice(0, -1), updated];
+        return nextGame;
+      }
+    }
+
+    const entry: HistoryEntry = {
+      ply: this.history.length + 1,
+      player: last.player,
+      action: last.action,
+      from: last.from,
+      to: last.to,
+      captured: last.captured,
+      notation: formatMoveNotation(last),
+    };
+    this.history = [...this.history, entry];
+    return nextGame;
   }
 
   private clearTimer(): void {

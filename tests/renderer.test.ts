@@ -13,6 +13,8 @@ function makeView(overrides: Partial<ViewState> = {}): ViewState {
     legalDestinations: [],
     capturableNodes: [],
     isMachineThinking: false,
+    canUndo: false,
+    history: [],
     ...overrides,
   };
 }

@@ -1,6 +1,14 @@
 import { ALL_NODES, BOARD_SEGMENTS, NODE_COORDS, NODE_LABELS } from '../engine/board';
 import { canPlayerFly, countPiecesOnBoard } from '../engine/rules';
-import type { Cell, Difficulty, GameState, LastMove, NodeId, Player } from '../engine/types';
+import type {
+  Cell,
+  Difficulty,
+  GameState,
+  HistoryEntry,
+  LastMove,
+  NodeId,
+  Player,
+} from '../engine/types';
 
 export interface ViewState {
   readonly game: GameState;
@@ -10,6 +18,8 @@ export interface ViewState {
   readonly legalDestinations: readonly NodeId[];
   readonly capturableNodes: readonly NodeId[];
   readonly isMachineThinking: boolean;
+  readonly canUndo: boolean;
+  readonly history: readonly HistoryEntry[];
 }
 
 export interface RendererCallbacks {
