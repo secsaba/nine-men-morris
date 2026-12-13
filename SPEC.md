@@ -1,4 +1,4 @@
-# Spec: Nine Men's Morris — V1
+# Spec: Nine Men's Morris — V2
 
 ## Objective
 
@@ -8,7 +8,7 @@ Build a clean, aesthetic, playable **Nine Men's Morris** web game hosted on **Gi
 
 1. **Standard Nine Men's Morris Rules (with Flying & Draw Detection)**
    - 24 board intersections arranged in 3 concentric squares connected at the four midpoints.
-   - **Phase 1 — Placement**: Each player starts with 9 pieces and alternates placing one piece per turn on any empty intersection. Human plays first (Light/Warm Stone); Machine plays second (Dark/Obsidian).
+   - **Phase 1 — Placement**: Each player starts with 9 pieces and alternates placing one piece per turn on any empty intersection. Players can choose who goes first (**You** or **Machine**) via the header toggle (applied on the next **New Game**; defaults to Human first). Human plays Warm Stone (light); Machine plays Obsidian (dark).
    - **Phase 2 — Movement**: Once all 18 pieces have been placed, players alternate sliding one of their pieces along a board line to an adjacent empty intersection.
    - **Phase 3 — Flying**: When a player is reduced to exactly 3 pieces (after placement ends), their pieces may jump ("fly") to *any* empty intersection on the board.
    - **Mills & Capturing**: Forming a line of 3 of your own pieces along a board line (a "mill") immediately grants a capture of one opponent piece. Opponent pieces currently in a mill cannot be captured *unless* every opponent piece on the board is part of a mill.
@@ -34,11 +34,11 @@ Build a clean, aesthetic, playable **Nine Men's Morris** web game hosted on **Gi
      - Capture: distinct visual indicator on the intersection where the human piece was removed.
    - **Legal Move Highlighting**: During the Movement and Flying phases (when no pieces remain to add), selecting one of the human player's pieces highlights **every legal destination intersection** on the board (adjacent empty nodes in Moving phase; all empty nodes in Flying phase). Clicking a highlighted intersection executes the move; clicking another owned piece switches selection; clicking the selected piece again deselects it.
    - **Capture Prompt Highlighting**: When the human forms a mill, all legally capturable opponent pieces are highlighted so the player knows exactly which pieces can be taken.
-   - **Status & Controls**: Compact header/panel displaying current turn, current phase/prompt (e.g., *"Your turn — place a piece"*, *"Mill! Choose a machine piece to remove"*, *"Machine is thinking..."*), difficulty selector, and New Game button.
+   - **Status, Controls & Move History**: Compact header/panel displaying current turn, current phase/prompt (e.g., *"Your turn — place a piece"*, *"Mill! Choose a machine piece to remove"*, *"Machine is thinking..."*), difficulty selector, **First: You | Machine** selector (applied on next New Game), **Undo** button (rewinding to the Human's previous decision point across normal turns, pending capture, Machine thinking, and gameOver), New Game button, and a scrollable algebraic **Move History** panel (`d7`, `d7 ×g4`, `d7–d6`, `d7–d6 ×g4`) below the board.
 
 4. **Nix Flake Development Environment & GitHub Pages Deployment**
-   - `flake.nix` provides a reproducible `devShell` (`nix develop`) with Node.js 22 LTS, npm, and standard dev utilities.
-   - GitHub Actions workflow (`.github/workflows/deploy.yml`) runs lint/tests, builds the static bundle (`base: './'`), and deploys `dist/` to GitHub Pages on pushes to `main`.
+   - `flake.nix` provides a reproducible `devShell` (`nix develop`) pinned to `nixos-26.11` with Node.js 22 LTS and git.
+   - GitHub Actions workflow (`.github/workflows/deploy.yml`, with all actions pinned to immutable commit SHAs) runs lint/tests, builds the static bundle (`base: './'` + strict production `<meta>` CSP), and deploys `dist/` to GitHub Pages on pushes to `main`.
 
 ---
 
@@ -47,9 +47,9 @@ Build a clean, aesthetic, playable **Nine Men's Morris** web game hosted on **Gi
 - **Language**: TypeScript 5.x (strict mode)
 - **Bundler / Dev Server**: Vite 6.x (configured with `base: './'` for GitHub Pages)
 - **Rendering & Styling**: Vanilla HTML5 + SVG + modern CSS (CSS custom properties, Flexbox/Grid, no runtime UI framework)
-- **Testing**: Vitest 3.x (unit & integration tests for engine, rules, and AI)
+- **Testing**: Vitest 3.x (unit & integration tests for engine, rules, notation, AI, controller, and `happy-dom` renderer DOM tests)
 - **Linting & Formatting**: ESLint 9 (flat config) + Prettier
-- **Dev Environment**: Nix Flakes (`flake.nix` + `flake.lock`, `nixpkgs` `nixos-24.11` or `nixos-unstable`)
+- **Dev Environment**: Nix Flakes (`flake.nix` + `flake.lock`, `nixpkgs` `nixos-26.11`)
 - **CI / Hosting**: GitHub Actions (`actions/deploy-pages`) → GitHub Pages
 
 ---
@@ -113,16 +113,20 @@ nine-men-morris/
 │   │   └── main.css           # Design tokens, responsive layout, animations
 │   ├── engine/
 │   │   ├── board.ts           # 24-node graph, adjacency list, 16 mill lines, SVG coordinates
-│   │   ├── types.ts           # Core immutable game state & move types
+│   │   ├── types.ts           # Core immutable game state, move & history types
 │   │   ├── rules.ts           # Pure rules engine: legal moves, mills, captures, win/draw
+│   │   ├── notation.ts        # Pure algebraic move notation formatter (a1–g7)
 │   │   └── ai.ts              # Easy / Medium / Hard AI (minimax + alpha-beta pruning)
 │   └── ui/
-│       ├── renderer.ts        # SVG board renderer, piece trays, move/legal highlights
-│       └── controller.ts      # User interaction, selection state, async AI turn scheduling
+│       ├── renderer.ts        # SVG board renderer, piece trays, move/legal highlights, history panel
+│       └── controller.ts      # User interaction, selection, undo/history stack, async AI turns
 └── tests/
     ├── board.test.ts          # Graph symmetry, adjacency, mill definitions
-    ├── rules.test.ts          # Placement, movement, flying, mill/capture edge cases, win/draw
-    └── ai.test.ts             # Legal move generation, mill capture priority, difficulty bounds & latency
+    ├── rules.test.ts          # Placement, movement, flying, mill/capture edge cases, win/draw, startingPlayer
+    ├── notation.test.ts       # Pure algebraic notation formatting
+    ├── ai.test.ts             # Legal move generation, mill capture priority, difficulty bounds & latency
+    ├── controller.test.ts     # Interactive flows, firstPlayer preference, undo & history stack
+    └── renderer.test.ts       # happy-dom DOM tests: a11y, keyboard nav, focus restoration, history panel
 ```
 
 ---
@@ -206,18 +210,13 @@ export function getLegalDestinations(state: GameState, from: NodeId): readonly N
 
 ## Out of Scope (Deferred)
 
-### V2 Features
-- **Choice of who goes first** (Human always moves first in V1) — deferred to V2 to keep V1 controls minimal.
-- **Undo move & move history notation** — deferred to V2.
-- **Local 2-player (Pass & Play) mode** — deferred to V2.
+### Future Features (V3+)
+- **Local 2-player (Pass & Play) mode** — deferred to V3.
 - **Online multiplayer / matchmaking / leaderboards** — requires backend infrastructure; incompatible with pure static GitHub Pages.
-- **Sound effects & custom board themes** — polish deferred to V2.
+- **Sound effects & custom board themes** — polish deferred to V3.
 
-### Post-Launch Engineering Polish
+### Future Engineering Polish
 - **Offload Hard AI to a Vite Web Worker** — keeps the main thread completely responsive during the ~900ms Hard search.
-- **Clear stale `pendingNodeFocus` in `src/ui/renderer.ts`** — prevent board focus restoration when `phase === 'gameOver'` or when the user focuses a header control during a Machine turn.
-- **Add DOM unit tests (`tests/renderer.test.ts` with `happy-dom`)** — automated coverage for keyboard navigation, `aria-live` status updates, and focus restoration.
-- **Security & toolchain hardening** — pin GitHub Actions in `.github/workflows/deploy.yml` to immutable commit SHAs, add a production `<meta>` CSP in `index.html`, and bump `flake.nix` from `nixos-24.11` to a newer `nixpkgs` release.
 
 ---
 

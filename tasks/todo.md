@@ -293,7 +293,7 @@
 ---
 
 ## Checkpoint: Complete (V2)
-- [ ] All acceptance criteria across `spec/SPEC-security-hardening.md`, `spec/SPEC-ui-focus-tests.md`, `spec/SPEC-first-player-choice.md`, and `spec/SPEC-undo-history.md` satisfied
-- [ ] `npm run typecheck && npm run lint && npm test -- --coverage && npm run build` passes cleanly (≥ 90% lines/branches on `src/engine/`)
-- [ ] Fold shipped V2 changes into `SPEC.md` and mark all four `spec/SPEC-*.md` files `Status: implemented`
-- [ ] Ready for `/review` and `/ship`
+- [x] All acceptance criteria across `spec/SPEC-security-hardening.md`, `spec/SPEC-ui-focus-tests.md`, `spec/SPEC-first-player-choice.md`, and `spec/SPEC-undo-history.md` satisfied
+- [x] `npm run typecheck && npm run lint && npm test -- --coverage && npm run build` passes cleanly (≥ 90% lines/branches on `src/engine/`)
+- [x] Fold shipped V2 changes into `SPEC.md` and mark all four `spec/SPEC-*.md` files `Status: implemented`
+- [x] Ready for `/review` and `/ship`

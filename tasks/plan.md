@@ -78,9 +78,9 @@ Final Checkpoint: Fold V2 into SPEC.md & mark delta specs implemented
 - [x] Task 11: Add header Undo button and scrollable Move History panel in `src/ui/renderer.ts`, `src/main.ts`, and `src/styles/main.css`
 
 ### Checkpoint: Complete
-- [ ] All acceptance criteria across all four `spec/SPEC-*.md` files satisfied
-- [ ] `npm run typecheck && npm run lint && npm test -- --coverage && npm run build` passes cleanly (≥ 90% lines/branches on `src/engine/`)
-- [ ] Update `SPEC.md` and mark all four `spec/SPEC-*.md` files `Status: implemented`
+- [x] All acceptance criteria across all four `spec/SPEC-*.md` files satisfied
+- [x] `npm run typecheck && npm run lint && npm test -- --coverage && npm run build` passes cleanly (≥ 90% lines/branches on `src/engine/`)
+- [x] Update `SPEC.md` and mark all four `spec/SPEC-*.md` files `Status: implemented`
 
 ## Risks and Mitigations
 
