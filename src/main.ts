@@ -14,6 +14,7 @@ export function bootstrap(root: HTMLElement | null): GameController | null {
         onNodeSelect: (node) => controller?.selectNode(node),
         onDifficultyChange: (difficulty) => controller?.setDifficulty(difficulty),
         onFirstPlayerChange: (player) => controller?.setFirstPlayer(player),
+        onUndo: () => controller?.undo(),
         onNewGame: () => controller?.newGame(),
       });
     },

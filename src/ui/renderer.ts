@@ -26,6 +26,7 @@ export interface RendererCallbacks {
   readonly onNodeSelect: (node: NodeId) => void;
   readonly onDifficultyChange: (difficulty: Difficulty) => void;
   readonly onFirstPlayerChange: (player: Player) => void;
+  readonly onUndo: () => void;
   readonly onNewGame: () => void;
 }
 
@@ -487,10 +488,12 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
 interface AppShell {
   readonly diffButtons: ReadonlyMap<Difficulty, HTMLButtonElement>;
   readonly firstPlayerButtons: ReadonlyMap<Player, HTMLButtonElement>;
+  readonly undoButton: HTMLButtonElement;
   readonly statusDot: HTMLSpanElement;
   readonly statusLabel: HTMLSpanElement;
   readonly statusHint: HTMLSpanElement;
   readonly arena: HTMLDivElement;
+  readonly historyPanel: HTMLElement;
   callbacks: RendererCallbacks;
   pendingNodeFocus: string | null;
 }
@@ -536,6 +539,73 @@ function createLegendItem(swatchClass: string, text: string): HTMLElement {
   return item;
 }
 
+function renderHistoryPanel(panel: HTMLElement, view: ViewState): void {
+  panel.replaceChildren();
+
+  const header = document.createElement('div');
+  header.className = 'history-header';
+  const title = document.createElement('h2');
+  title.className = 'history-title';
+  title.textContent = 'Move History';
+  const count = document.createElement('span');
+  count.className = 'history-count';
+  const plyCount = view.history.length;
+  count.textContent = plyCount === 1 ? '1 move' : `${plyCount} moves`;
+  header.append(title, count);
+  panel.appendChild(header);
+
+  if (plyCount === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'history-empty';
+    empty.textContent = 'No moves yet';
+    panel.appendChild(empty);
+    return;
+  }
+
+  const firstLabel = view.game.startingPlayer === 'human' ? 'You' : 'Machine';
+  const secondLabel = view.game.startingPlayer === 'human' ? 'Machine' : 'You';
+
+  const colHeaders = document.createElement('div');
+  colHeaders.className = 'history-columns';
+  for (const label of ['#', firstLabel, secondLabel]) {
+    const col = document.createElement('span');
+    col.className = 'history-col-header';
+    col.textContent = label;
+    colHeaders.appendChild(col);
+  }
+  panel.appendChild(colHeaders);
+
+  const list = document.createElement('ol');
+  list.className = 'history-list';
+
+  for (let i = 0; i < plyCount; i += 2) {
+    const first = view.history[i];
+    const second = view.history[i + 1];
+    if (!first) continue;
+
+    const row = document.createElement('li');
+    row.className = 'history-row';
+
+    const num = document.createElement('span');
+    num.className = 'history-turn-num';
+    num.textContent = `${Math.floor(i / 2) + 1}.`;
+
+    const firstMove = document.createElement('span');
+    firstMove.className = 'history-move';
+    firstMove.textContent = first.notation;
+
+    const secondMove = document.createElement('span');
+    secondMove.className = 'history-move';
+    secondMove.textContent = second ? second.notation : '—';
+
+    row.append(num, firstMove, secondMove);
+    list.appendChild(row);
+  }
+
+  panel.appendChild(list);
+  list.scrollTop = list.scrollHeight;
+}
+
 function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   root.replaceChildren();
 
@@ -568,16 +638,30 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     { id: 'hard', label: 'Hard' },
   ];
 
+  const undoButton = document.createElement('button');
+  undoButton.type = 'button';
+  undoButton.className = 'undo-btn';
+  undoButton.textContent = 'Undo';
+  undoButton.setAttribute('data-action', 'undo');
+
+  const historyPanel = document.createElement('section');
+  historyPanel.className = 'history-panel';
+  historyPanel.setAttribute('aria-label', 'Move history');
+
   const shell: AppShell = {
     diffButtons,
     firstPlayerButtons,
+    undoButton,
     statusDot: document.createElement('span'),
     statusLabel: document.createElement('span'),
     statusHint: document.createElement('span'),
     arena: document.createElement('div'),
+    historyPanel,
     callbacks,
     pendingNodeFocus: null,
   };
+
+  undoButton.addEventListener('click', () => shell.callbacks.onUndo());
 
   for (const level of levels) {
     const btn = document.createElement('button');
@@ -624,7 +708,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   newGameBtn.setAttribute('data-action', 'new-game');
   newGameBtn.addEventListener('click', () => shell.callbacks.onNewGame());
 
-  controls.append(diffGroup, firstPlayerGroup, newGameBtn);
+  controls.append(diffGroup, firstPlayerGroup, undoButton, newGameBtn);
   topBar.append(titleGroup, controls);
 
   // Persistent aria-live status banner
@@ -652,7 +736,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     createLegendItem('legend-swatch--capture', 'Capturable / taken'),
   );
 
-  root.append(topBar, banner, shell.arena, legend);
+  root.append(topBar, banner, shell.arena, historyPanel, legend);
   root.addEventListener('focusin', (event) => {
     const target = event.target;
     if (
@@ -679,6 +763,7 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   for (const [id, btn] of shell.firstPlayerButtons) {
     btn.setAttribute('aria-pressed', String(view.firstPlayer === id));
   }
+  shell.undoButton.disabled = !view.canUndo;
 
   // Update persistent aria-live status banner in place
   const status = getStatusText(view);
@@ -704,6 +789,7 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   const machinePanel = renderPlayerPanel(view, 'machine');
 
   shell.arena.replaceChildren(humanPanel, boardCard, machinePanel);
+  renderHistoryPanel(shell.historyPanel, view);
 
   // Restore keyboard focus to the board when interactive nodes are available
   if (

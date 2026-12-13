@@ -1,6 +1,6 @@
 # Spec Delta: Undo Move & Move History Notation
 
-Status: proposed
+Status: implemented
 Module ID: `undo-history` (see `spec/capability-map.md`)
 Depends on: `first-player-choice`
 

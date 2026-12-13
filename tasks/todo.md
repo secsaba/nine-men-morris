@@ -271,14 +271,14 @@
 **Description:** Add an accessible **Undo** button (`disabled = !view.canUndo`) to the header controls and a compact, scrollable **Move History** panel below the board arena in `src/ui/renderer.ts`, wire `onUndo` in `src/main.ts`, style both cleanly in `src/styles/main.css`, and add DOM unit tests in `tests/renderer.test.ts`.
 
 **Acceptance criteria:**
-- [ ] Header renders an **Undo** button whose `disabled` attribute matches `!view.canUndo` and invokes `onUndo` when clicked.
-- [ ] Move History panel renders below the arena with an empty state (*"No moves yet"*), column headers ordered by `view.game.startingPlayer` (`You | Machine` or `Machine | You`), numbered turn pairs, and auto-scrolls to the newest entry.
-- [ ] History panel updates immediately on Undo and clears on New Game; SVG board remains clean without extra coordinate labels.
+- [x] Header renders an **Undo** button whose `disabled` attribute matches `!view.canUndo` and invokes `onUndo` when clicked.
+- [x] Move History panel renders below the arena with an empty state (*"No moves yet"*), column headers ordered by `view.game.startingPlayer` (`You | Machine` or `Machine | You`), numbered turn pairs, and auto-scrolls to the newest entry.
+- [x] History panel updates immediately on Undo and clears on New Game; SVG board remains clean without extra coordinate labels.
 
 **Verification:**
-- [ ] Tests pass: `npm test -- tests/renderer.test.ts`
-- [ ] Build succeeds: `npm run typecheck && npm run lint && npm run build`
-- [ ] Manual check: Play a game with Undo and Machine-first in browser and inspect desktop + mobile layouts.
+- [x] Tests pass: `npm test -- tests/renderer.test.ts`
+- [x] Build succeeds: `npm run typecheck && npm run lint && npm run build`
+- [x] Manual check: Play a game with Undo and Machine-first in browser and inspect desktop + mobile layouts.
 
 **Dependencies:** Task 8, Task 10
 

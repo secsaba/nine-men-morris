@@ -75,7 +75,7 @@ Final Checkpoint: Fold V2 into SPEC.md & mark delta specs implemented
 ### Phase 4: `undo-history`
 - [x] Task 9: Implement pure algebraic move notation (`src/engine/notation.ts`, `HistoryEntry`) with unit tests
 - [x] Task 10: Implement undo snapshot stack and history log in `GameController` with unit tests
-- [ ] Task 11: Add header Undo button and scrollable Move History panel in `src/ui/renderer.ts`, `src/main.ts`, and `src/styles/main.css`
+- [x] Task 11: Add header Undo button and scrollable Move History panel in `src/ui/renderer.ts`, `src/main.ts`, and `src/styles/main.css`
 
 ### Checkpoint: Complete
 - [ ] All acceptance criteria across all four `spec/SPEC-*.md` files satisfied

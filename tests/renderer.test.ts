@@ -24,6 +24,7 @@ function makeCallbacks(overrides: Partial<RendererCallbacks> = {}): RendererCall
     onNodeSelect: vi.fn(),
     onDifficultyChange: vi.fn(),
     onFirstPlayerChange: vi.fn(),
+    onUndo: vi.fn(),
     onNewGame: vi.fn(),
     ...overrides,
   };
@@ -300,5 +301,96 @@ describe('renderer (DOM)', () => {
     expect(humanBtn?.getAttribute('aria-pressed')).toBe('false');
     expect(machineBtn?.getAttribute('aria-pressed')).toBe('true');
     expect(document.activeElement).toBe(machineBtn);
+  });
+
+  it('renders Undo button respecting canUndo and invokes onUndo when enabled', () => {
+    const onUndo = vi.fn();
+    const callbacks = makeCallbacks({ onUndo });
+    renderApp(root, makeView({ canUndo: false }), callbacks);
+
+    const undoBtn = root.querySelector<HTMLButtonElement>('[data-action="undo"]');
+    expect(undoBtn).not.toBeNull();
+    expect(undoBtn?.disabled).toBe(true);
+
+    renderApp(root, makeView({ canUndo: true }), callbacks);
+    expect(undoBtn?.disabled).toBe(false);
+    undoBtn?.click();
+    expect(onUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders Move History panel with startingPlayer column order, move pairs, and empty state', () => {
+    const callbacks = makeCallbacks();
+    renderApp(root, makeView({ history: [] }), callbacks);
+
+    const historyPanel = root.querySelector('.history-panel');
+    expect(historyPanel).not.toBeNull();
+    expect(historyPanel?.textContent).toContain('No moves yet');
+
+    // Render with Human starting first and 2 plies
+    renderApp(
+      root,
+      makeView({
+        game: createInitialState('human'),
+        history: [
+          {
+            ply: 1,
+            player: 'human',
+            action: 'place',
+            from: null,
+            to: 1,
+            captured: null,
+            notation: 'd7',
+          },
+          {
+            ply: 2,
+            player: 'machine',
+            action: 'place',
+            from: null,
+            to: 0,
+            captured: 5,
+            notation: 'a7 ×d1',
+          },
+        ],
+      }),
+      callbacks,
+    );
+
+    const headers = Array.from(root.querySelectorAll('.history-col-header')).map(
+      (el) => el.textContent,
+    );
+    expect(headers).toEqual(['#', 'You', 'Machine']);
+
+    const rows = root.querySelectorAll('.history-row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.textContent).toContain('1.');
+    expect(rows[0]?.textContent).toContain('d7');
+    expect(rows[0]?.textContent).toContain('a7 ×d1');
+
+    // Render with Machine starting first
+    renderApp(
+      root,
+      makeView({
+        game: createInitialState('machine'),
+        history: [
+          {
+            ply: 1,
+            player: 'machine',
+            action: 'place',
+            from: null,
+            to: 9,
+            captured: null,
+            notation: 'd6',
+          },
+        ],
+      }),
+      callbacks,
+    );
+
+    const machineFirstHeaders = Array.from(root.querySelectorAll('.history-col-header')).map(
+      (el) => el.textContent,
+    );
+    expect(machineFirstHeaders).toEqual(['#', 'Machine', 'You']);
+    expect(root.querySelectorAll('.history-row')).toHaveLength(1);
+    expect(root.querySelector('.history-row')?.textContent).toContain('d6');
   });
 });
