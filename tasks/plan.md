@@ -52,10 +52,10 @@ Final Checkpoint: Fold V2 into SPEC.md & mark delta specs implemented
 ### Phase 1: `security-hardening`
 - [x] Task 1: Pin GitHub Actions to verified 40-char commit SHAs in `.github/workflows/deploy.yml`
 - [x] Task 2: Inject strict build-only `<meta>` CSP in `vite.config.ts`
-- [ ] Task 3: Bump `flake.nix` to `nixos-26.11` and refresh `flake.lock`
+- [x] Task 3: Bump `flake.nix` to `nixos-26.11` and refresh `flake.lock`
 
 ### Checkpoint: `security-hardening`
-- [ ] All 5 actions pinned to verified SHAs; `dist/index.html` contains strict CSP; `flake.nix` targets `nixos-26.11`; `npm run typecheck && npm run lint && npm test && npm run build` passes
+- [x] All 5 actions pinned to verified SHAs; `dist/index.html` contains strict CSP; `flake.nix` targets `nixos-26.11`; `npm run typecheck && npm run lint && npm test && npm run build` passes
 
 ### Phase 2: `ui-focus-tests`
 - [ ] Task 4: Add `happy-dom` devDependency and baseline DOM unit tests in `tests/renderer.test.ts`

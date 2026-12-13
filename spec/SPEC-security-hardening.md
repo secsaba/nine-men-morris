@@ -1,6 +1,6 @@
 # Spec Delta: Security & Toolchain Hardening
 
-Status: proposed
+Status: implemented
 Module ID: `security-hardening` (see `spec/capability-map.md`)
 
 ## Objective

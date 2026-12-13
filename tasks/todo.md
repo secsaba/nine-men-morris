@@ -51,13 +51,13 @@
 **Description:** Update `nixpkgs.url` in `flake.nix` from `github:NixOS/nixpkgs/nixos-24.11` to `github:NixOS/nixpkgs/nixos-26.11` and refresh `flake.lock` so the devShell remains on a supported NixOS release with `nodejs_22` and `git`.
 
 **Acceptance criteria:**
-- [ ] `flake.nix` sets `nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";` while keeping `nodejs_22` and `git` across all four supported systems.
-- [ ] `flake.lock` is updated to match `nixos-26.11` (or documented if `nix` is not installed in the build environment).
+- [x] `flake.nix` sets `nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";` while keeping `nodejs_22` and `git` across all four supported systems.
+- [x] `flake.lock` is updated to match `nixos-26.11` (or documented if `nix` is not installed in the build environment).
 
 **Verification:**
-- [ ] Tests pass: `npm test`
-- [ ] Build succeeds: `npm run typecheck && npm run lint && npm run build`
-- [ ] Manual check: Run `nix flake check` (if `nix` is installed) and inspect `flake.nix` / `flake.lock`.
+- [x] Tests pass: `npm test`
+- [x] Build succeeds: `npm run typecheck && npm run lint && npm run build`
+- [x] Manual check: Run `nix flake check` (if `nix` is installed) and inspect `flake.nix` / `flake.lock`.
 
 **Dependencies:** None
 
@@ -70,10 +70,10 @@
 ---
 
 ## Checkpoint: After Tasks 1–3 (`security-hardening`)
-- [ ] All 5 GitHub Actions pinned to verified 40-char SHAs
-- [ ] `dist/index.html` contains the strict production `<meta>` CSP
-- [ ] `flake.nix` targets `nixos-26.11`
-- [ ] `npm run typecheck && npm run lint && npm test && npm run build` passes cleanly
+- [x] All 5 GitHub Actions pinned to verified 40-char SHAs
+- [x] `dist/index.html` contains the strict production `<meta>` CSP
+- [x] `flake.nix` targets `nixos-26.11`
+- [x] `npm run typecheck && npm run lint && npm test && npm run build` passes cleanly
 
 ---
 
