@@ -5,12 +5,13 @@ import {
   getCapturableNodes,
   getLegalDestinations,
 } from '../engine/rules';
-import type { Difficulty, GameState, NodeId } from '../engine/types';
+import type { Difficulty, GameState, NodeId, Player } from '../engine/types';
 import type { ViewState } from './renderer';
 
 export interface ControllerOptions {
   readonly initialState?: GameState;
   readonly initialDifficulty?: Difficulty;
+  readonly initialFirstPlayer?: Player;
   readonly aiDelayMs?: number;
   readonly aiCaptureDelayMs?: number;
   readonly onRender: (view: ViewState) => void;
@@ -19,6 +20,7 @@ export interface ControllerOptions {
 export class GameController {
   private game: GameState;
   private difficulty: Difficulty;
+  private firstPlayer: Player;
   private selectedNode: NodeId | null = null;
   private isMachineThinking = false;
   private pendingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -27,12 +29,18 @@ export class GameController {
   private readonly onRender: (view: ViewState) => void;
 
   constructor(options: ControllerOptions) {
-    this.game = options.initialState ?? createInitialState();
+    this.firstPlayer =
+      options.initialFirstPlayer ?? options.initialState?.startingPlayer ?? 'human';
+    this.game = options.initialState ?? createInitialState(this.firstPlayer);
     this.difficulty = options.initialDifficulty ?? 'medium';
     this.aiDelayMs = options.aiDelayMs ?? 300;
     this.aiCaptureDelayMs = options.aiCaptureDelayMs ?? 360;
     this.onRender = options.onRender;
-    this.emit();
+    if (this.game.phase !== 'gameOver' && this.game.currentPlayer === 'machine') {
+      this.scheduleMachineStep(this.aiDelayMs);
+    } else {
+      this.emit();
+    }
   }
 
   public getViewState(): ViewState {
@@ -55,6 +63,7 @@ export class GameController {
     return {
       game: this.game,
       difficulty: this.difficulty,
+      firstPlayer: this.firstPlayer,
       selectedNode: this.selectedNode,
       legalDestinations,
       capturableNodes,
@@ -121,12 +130,24 @@ export class GameController {
     this.emit();
   }
 
+  public setFirstPlayer(player: Player): void {
+    if (this.firstPlayer === player) {
+      return;
+    }
+    this.firstPlayer = player;
+    this.emit();
+  }
+
   public newGame(): void {
     this.clearTimer();
-    this.game = createInitialState();
+    this.game = createInitialState(this.firstPlayer);
     this.selectedNode = null;
     this.isMachineThinking = false;
-    this.emit();
+    if (this.game.currentPlayer === 'machine') {
+      this.scheduleMachineStep(this.aiDelayMs);
+    } else {
+      this.emit();
+    }
   }
 
   public destroy(): void {

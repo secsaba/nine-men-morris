@@ -5,6 +5,7 @@ import type { Cell, Difficulty, GameState, LastMove, NodeId, Player } from '../e
 export interface ViewState {
   readonly game: GameState;
   readonly difficulty: Difficulty;
+  readonly firstPlayer: Player;
   readonly selectedNode: NodeId | null;
   readonly legalDestinations: readonly NodeId[];
   readonly capturableNodes: readonly NodeId[];

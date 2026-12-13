@@ -8,6 +8,7 @@ function makeView(overrides: Partial<ViewState> = {}): ViewState {
   return {
     game: createInitialState(),
     difficulty: 'medium',
+    firstPlayer: 'human',
     selectedNode: null,
     legalDestinations: [],
     capturableNodes: [],

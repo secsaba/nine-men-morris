@@ -163,14 +163,14 @@
 **Description:** Update `GameController` (`src/ui/controller.ts`) and `ViewState` (`src/ui/renderer.ts` type) to accept `initialFirstPlayer?: Player`, expose `firstPlayer: Player` on `ViewState`, add `setFirstPlayer(player: Player)` (updating the preference for the next New Game without interrupting an in-progress game), and schedule the Machine's opening move when constructing or starting a `newGame()` with Machine first.
 
 **Acceptance criteria:**
-- [ ] `setFirstPlayer('machine')` updates `view.firstPlayer` without altering `view.game`, cancelling a pending turn, or resetting the board.
-- [ ] `newGame()` after `setFirstPlayer('machine')` initializes `startingPlayer === 'machine'` and schedules the Machine's opening move, highlighting it via `lastMove` once placed.
-- [ ] Subsequent `newGame()` calls preserve the currently selected `firstPlayer` preference.
+- [x] `setFirstPlayer('machine')` updates `view.firstPlayer` without altering `view.game`, cancelling a pending turn, or resetting the board.
+- [x] `newGame()` after `setFirstPlayer('machine')` initializes `startingPlayer === 'machine'` and schedules the Machine's opening move, highlighting it via `lastMove` once placed.
+- [x] Subsequent `newGame()` calls preserve the currently selected `firstPlayer` preference.
 
 **Verification:**
-- [ ] Tests pass: `npm test -- tests/controller.test.ts`
-- [ ] Build succeeds: `npm run typecheck && npm run lint`
-- [ ] Manual check: Verify `initialFirstPlayer: 'machine'` on controller construction also schedules the opening Machine turn.
+- [x] Tests pass: `npm test -- tests/controller.test.ts`
+- [x] Build succeeds: `npm run typecheck && npm run lint`
+- [x] Manual check: Verify `initialFirstPlayer: 'machine'` on controller construction also schedules the opening Machine turn.
 
 **Dependencies:** Task 6
 

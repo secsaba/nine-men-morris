@@ -204,4 +204,74 @@ describe('GameController interactions', () => {
     vi.advanceTimersByTime(500);
     expect(views.length).toBe(countBeforeDestroy);
   });
+
+  it('updates firstPlayer preference without resetting an in-progress game and applies it on newGame', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    expect(views.at(-1)!.firstPlayer).toBe('human');
+    expect(views.at(-1)!.game.startingPlayer).toBe('human');
+
+    // Human plays a move, then toggles First -> machine mid-game
+    controller.selectNode(0);
+    expect(views.at(-1)!.isMachineThinking).toBe(true);
+
+    controller.setFirstPlayer('machine');
+    const afterToggle = views.at(-1)!;
+    expect(afterToggle.firstPlayer).toBe('machine');
+    expect(afterToggle.game.board[0]).toBe('human');
+    expect(afterToggle.game.startingPlayer).toBe('human');
+    expect(afterToggle.isMachineThinking).toBe(true);
+
+    // Machine still completes its in-progress reply
+    vi.advanceTimersByTime(120);
+    expect(views.at(-1)!.isMachineThinking).toBe(false);
+    expect(views.at(-1)!.game.unplaced.machine).toBe(8);
+
+    // Starting New Game applies firstPlayer === 'machine' and schedules opening move
+    controller.newGame();
+    const afterNewGame = views.at(-1)!;
+    expect(afterNewGame.firstPlayer).toBe('machine');
+    expect(afterNewGame.game.startingPlayer).toBe('machine');
+    expect(afterNewGame.isMachineThinking).toBe(true);
+
+    vi.advanceTimersByTime(120);
+    const afterOpening = views.at(-1)!;
+    expect(afterOpening.isMachineThinking).toBe(false);
+    expect(afterOpening.game.currentPlayer).toBe('human');
+    expect(afterOpening.game.unplaced.machine).toBe(8);
+    expect(afterOpening.game.unplaced.human).toBe(9);
+    expect(afterOpening.game.lastMove?.player).toBe('machine');
+
+    // Subsequent newGame preserves firstPlayer === 'machine'
+    controller.newGame();
+    expect(views.at(-1)!.firstPlayer).toBe('machine');
+    expect(views.at(-1)!.game.startingPlayer).toBe('machine');
+    expect(views.at(-1)!.isMachineThinking).toBe(true);
+    controller.destroy();
+  });
+
+  it('schedules Machine opening move when constructed with initialFirstPlayer: machine', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      initialFirstPlayer: 'machine',
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    expect(views.at(-1)!.firstPlayer).toBe('machine');
+    expect(views.at(-1)!.game.startingPlayer).toBe('machine');
+    expect(views.at(-1)!.isMachineThinking).toBe(true);
+
+    vi.advanceTimersByTime(120);
+    expect(views.at(-1)!.isMachineThinking).toBe(false);
+    expect(views.at(-1)!.game.currentPlayer).toBe('human');
+    expect(views.at(-1)!.game.unplaced.machine).toBe(8);
+    controller.destroy();
+  });
 });
