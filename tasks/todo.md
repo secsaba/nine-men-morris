@@ -28,14 +28,14 @@
 **Description:** Add a small build-only (`apply: 'build'`) Vite plugin using `transformIndexHtml` in `vite.config.ts` that injects `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">` into `dist/index.html` while keeping `npm run dev` HMR unaffected.
 
 **Acceptance criteria:**
-- [ ] `npm run build` produces `dist/index.html` containing the exact `<meta http-equiv="Content-Security-Policy">` tag in `<head>` and retains relative `./assets/...` paths (`base: './'`).
-- [ ] `npm run dev` does not inject the production CSP tag so Vite HMR continues working without `'unsafe-inline'`.
-- [ ] Serving `dist/` via `npm run preview` loads and runs with zero CSP violations.
+- [x] `npm run build` produces `dist/index.html` containing the exact `<meta http-equiv="Content-Security-Policy">` tag in `<head>` and retains relative `./assets/...` paths (`base: './'`).
+- [x] `npm run dev` does not inject the production CSP tag so Vite HMR continues working without `'unsafe-inline'`.
+- [x] Serving `dist/` via `npm run preview` loads and runs with zero CSP violations.
 
 **Verification:**
-- [ ] Tests pass: `npm test`
-- [ ] Build succeeds: `npm run typecheck && npm run lint && npm run build`
-- [ ] Manual check: Inspect `dist/index.html` for the CSP `<meta>` tag and relative asset paths.
+- [x] Tests pass: `npm test`
+- [x] Build succeeds: `npm run typecheck && npm run lint && npm run build`
+- [x] Manual check: Inspect `dist/index.html` for the CSP `<meta>` tag and relative asset paths.
 
 **Dependencies:** None
 
