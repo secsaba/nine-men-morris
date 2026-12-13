@@ -8,14 +8,14 @@ Plan: `tasks/plan.md`
 **Description:** Resolve the latest official `node24`-compatible release tag and its exact 40-character commit SHA for all five actions in `.github/workflows/deploy.yml` (`actions/checkout`, `actions/setup-node`, `actions/configure-pages`, `actions/upload-pages-artifact`, `actions/deploy-pages`), verify each action's `action.yml` targets `node24`, and update `.github/workflows/deploy.yml` (including bumping `node-version: 22` to `node-version: 24`) while preserving all existing permissions, concurrency, timeout, `persist-credentials: false`, and `cache: npm` settings.
 
 **Acceptance criteria:**
-- [ ] All 5 `uses:` lines in `.github/workflows/deploy.yml` reference verified 40-character hexadecimal commit SHAs with inline `# vX.Y.Z` tag comments
-- [ ] Every pinned action (and any composite sub-action it invokes) targets `node24` (zero `node20` dependencies)
-- [ ] `actions/setup-node` specifies `node-version: 24`
-- [ ] Existing job `permissions`, `concurrency`, `timeout-minutes`, `persist-credentials: false`, and `cache: npm` are unchanged
+- [x] All 5 `uses:` lines in `.github/workflows/deploy.yml` reference verified 40-character hexadecimal commit SHAs with inline `# vX.Y.Z` tag comments
+- [x] Every pinned action (and any composite sub-action it invokes) targets `node24` (zero `node20` dependencies)
+- [x] `actions/setup-node` specifies `node-version: 24`
+- [x] Existing job `permissions`, `concurrency`, `timeout-minutes`, `persist-credentials: false`, and `cache: npm` are unchanged
 
 **Verification:**
-- [ ] Upstream check: verify each commit SHA matches its upstream GitHub release tag and `action.yml` uses `node24`
-- [ ] Manual check: inspect `git diff .github/workflows/deploy.yml` for valid YAML structure and zero unpinned tags
+- [x] Upstream check: verify each commit SHA matches its upstream GitHub release tag and `action.yml` uses `node24`
+- [x] Manual check: inspect `git diff .github/workflows/deploy.yml` for valid YAML structure and zero unpinned tags
 
 **Dependencies:** None
 

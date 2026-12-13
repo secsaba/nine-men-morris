@@ -15,7 +15,7 @@ Eliminate GitHub Actions Node.js 20 deprecation warnings and standardize the ent
 ## Task List
 
 ### Phase 1: Toolchain & CI Upgrade
-- [ ] Task 1: Resolve and pin `node24` GitHub Actions SHAs and set `node-version: 24` in `.github/workflows/deploy.yml`
+- [x] Task 1: Resolve and pin `node24` GitHub Actions SHAs and set `node-version: 24` in `.github/workflows/deploy.yml`
 - [ ] Task 2: Update `flake.nix` dev shell from `nodejs_22` to `nodejs_24`
 
 ### Checkpoint: Toolchain & CI Verified
