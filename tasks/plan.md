@@ -1,42 +1,60 @@
-# Implementation Plan: Standardize on Node.js 24 Across Nix Flake and GitHub Actions
+# Implementation Plan: Board Themes & Dark Mode
 
-Source spec: `spec/SPEC-node-24-upgrade.md`
+Source spec: `spec/SPEC-board-themes.md`
 
 ## Overview
 
-Eliminate GitHub Actions Node.js 20 deprecation warnings and standardize the entire project toolchain—Nix dev shell (`flake.nix`), CI build/test runtime (`actions/setup-node`), and GitHub Actions execution runtime (`using: node24`)—on **Node.js 24**. All five GitHub Actions in `.github/workflows/deploy.yml` remain pinned to verified immutable 40-character commit SHAs.
+Add four selectable, WCAG AA–compliant visual themes (**Warm Stone**, **Dark**, **Classic Wood**, and **Slate**) to Nine Men's Morris using CSS custom properties (`data-theme` on `document.documentElement`), persisted in `localStorage` with automatic `prefers-color-scheme: dark` initialization on first visit, and controlled via a compact labeled `<select>` dropdown in the header.
 
 ## Architecture Decisions
 
-- **Uniform Node.js 24 everywhere**: GitHub Actions runners currently support up to `node24` (not `node26`). Aligning `flake.nix` (`nodejs_24`), `actions/setup-node` (`node-version: 24`), and all five GitHub Actions (`node24`) keeps a single major Node.js version across local dev, CI, and Actions runner execution.
-- **Verified SHA pinning preserved**: Every `uses:` entry in `.github/workflows/deploy.yml` is resolved directly from upstream GitHub release tags and verified to target `node24` in its `action.yml` (or composite sub-actions) before committing.
-- **Keep existing `nixos-26.11` flake lock**: `flake.nix` stays on `github:NixOS/nixpkgs/nixos-26.11` without changing channels; `flake.lock` is left untouched unless `nodejs_24` is missing from the locked revision.
+- **Dedicated `src/ui/theme.ts` module**: Keeps `ThemeId`, theme metadata, `localStorage` persistence, `prefers-color-scheme` detection, and `data-theme` DOM application isolated from `src/engine/` (which remains 100% pure and untouched) and cleanly unit-testable.
+- **CSP-safe FOUC mitigation**: Instead of injecting an inline `<script>` in `index.html` (which would violate `script-src 'self'` in `vite.config.ts`), `src/styles/main.css` defines a `@media (prefers-color-scheme: dark)` fallback on `:root:not([data-theme])` mirroring the `dark` palette before `bootstrap()` runs.
+- **Full CSS token coverage**: Replace remaining hardcoded color literals in `src/styles/main.css` (`#faf7f0`, `#fff` on `--text-primary` fills, light-biased shadows) with semantic CSS custom properties (`--bg-page-top`, `--text-on-accent`, `--board-inset-highlight`, `--shadow-card`, `--shadow-active`, `--shadow-soft`) and set `color-scheme` per theme so native `<select>` popups and scrollbars match.
+- **Non-disruptive controller state**: `GameController` holds `theme: ThemeId` alongside `difficulty` and `firstPlayer`, and `setTheme()` only emits a re-render without touching `game`, `selectedNode`, `undoStack`, or `pendingTimer`.
+
+## Dependency Graph
+
+```text
+src/ui/theme.ts (ThemeId, THEMES, resolveInitialTheme, applyTheme, saveTheme)
+       │
+       ├── src/ui/controller.ts + src/ui/renderer.ts + src/main.ts
+       │        (ViewState.theme, setTheme, header <select>, bootstrap wiring)
+       │
+       └── src/styles/main.css
+                (tokenize literals, 4 theme palettes, prefers-color-scheme fallback, .theme-select)
+       │
+       └── Spec closure & backlog update (SPEC.md, spec/SPEC-board-themes.md, spec/BACKLOG.md)
+```
 
 ## Task List
 
-### Phase 1: Toolchain & CI Upgrade
-- [x] Task 1: Resolve and pin `node24` GitHub Actions SHAs and set `node-version: 24` in `.github/workflows/deploy.yml`
-- [x] Task 2: Update `flake.nix` dev shell from `nodejs_22` to `nodejs_24`
+### Phase 1: Theme State, Persistence & Interactive Selector
+- [ ] Task 1: Create theme module (`src/ui/theme.ts`) and unit tests (`tests/theme.test.ts`)
+- [ ] Task 2: Wire theme state into `GameController`, header `<select>` in `renderer.ts`, and `bootstrap()` in `main.ts` with tests
 
-### Checkpoint: Toolchain & CI Verified
-- [x] All 5 actions in `.github/workflows/deploy.yml` use verified 40-char SHAs targeting `node24` and `node-version: 24`
-- [x] `flake.nix` uses `nodejs_24` cleanly
+### Checkpoint: Theme State & Controls Verified
+- [ ] All unit & DOM tests pass (`npm test`), typecheck passes (`npm run typecheck`)
+- [ ] Theme selection updates `data-theme` and `localStorage` without interrupting gameplay
 
-### Phase 2: Documentation & Spec Closure
-- [x] Task 3: Update `README.md`, fold Node.js 24 into `SPEC.md`, and mark `spec/SPEC-node-24-upgrade.md` implemented
+### Phase 2: Visual Palettes, Accessibility & Closure
+- [ ] Task 3: Tokenize `src/styles/main.css`, implement all 4 WCAG AA theme palettes, dark-mode CSS fallback, and header selector styling
+- [ ] Task 4: Fold shipped changes into `SPEC.md`, mark `spec/SPEC-board-themes.md` implemented, update `spec/BACKLOG.md`, and run full verification
 
 ### Checkpoint: Complete
-- [x] All acceptance criteria in `spec/SPEC-node-24-upgrade.md` are met
-- [x] Zero unintended changes to `src/`, `tests/`, or `package.json`
-- [x] Ready for review and push to verify zero Node.js 20 annotations in GitHub Actions
+- [ ] All acceptance criteria in `spec/SPEC-board-themes.md` met
+- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
+- [ ] Visual check across all 4 themes on desktop and mobile viewports
+- [ ] Ready for review
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Composite action (`upload-pages-artifact`) internally calls a `node20` sub-action | Medium | Inspect upstream `action.yml` for each pinned commit SHA (including `actions/upload-artifact` inside `upload-pages-artifact`) to verify `node24` end-to-end |
-| Incorrect or mismatched commit SHA in `deploy.yml` | High | Query GitHub API / `git ls-remote` directly for each upstream release tag and dereference annotated tags (`^{}`) to the exact commit SHA |
-| Local environment lacks `nix` or `node` in sandbox | Low | Run verification commands in local shell/environment where available, and confirm final green run + zero deprecation annotations on GitHub Actions |
+| Hardcoded `#fff` or light shadows break legibility in Dark mode | High | Audit every color/rgba literal in `src/styles/main.css` and replace with semantic tokens (`--text-on-accent`, shadow tokens) |
+| Stone distinction or highlight contrast drops below WCAG AA on darker/warmer boards | High | Explicitly verify contrast ratios (≥ 4.5:1 text, ≥ 3:1 UI/lines/stones/highlights) for all 4 palettes and add luminous stone stroke in Dark mode |
+| Restricted/unavailable `localStorage` or `matchMedia` throws in private browsing or test environments | Medium | Wrap all `localStorage` access in `try/catch`, feature-detect `window.matchMedia`, and validate stored values with `isThemeId()` |
+| Header wraps awkwardly on mobile with the added `Theme` dropdown | Low | Match `.first-player-group` pill styling with compact padding and verify responsive flex-wrap layout |
 
 ## Open Questions
 

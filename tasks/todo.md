@@ -1,84 +1,111 @@
-# Tasks: Standardize on Node.js 24 Across Nix Flake and GitHub Actions
+# Tasks: Board Themes & Dark Mode
 
-Source spec: `spec/SPEC-node-24-upgrade.md`
+Source spec: `spec/SPEC-board-themes.md`
 Plan: `tasks/plan.md`
 
-## Task 1: Upgrade GitHub Actions to verified `node24` SHAs and `node-version: 24`
+## Task 1: Create theme module with resolution, persistence, and unit tests
 
-**Description:** Resolve the latest official `node24`-compatible release tag and its exact 40-character commit SHA for all five actions in `.github/workflows/deploy.yml` (`actions/checkout`, `actions/setup-node`, `actions/configure-pages`, `actions/upload-pages-artifact`, `actions/deploy-pages`), verify each action's `action.yml` targets `node24`, and update `.github/workflows/deploy.yml` (including bumping `node-version: 22` to `node-version: 24`) while preserving all existing permissions, concurrency, timeout, `persist-credentials: false`, and `cache: npm` settings.
+**Description:** Create `src/ui/theme.ts` defining `ThemeId` (`'warm-stone' | 'dark' | 'classic-wood' | 'slate'`), `THEMES` ordered metadata, `DEFAULT_THEME`, `THEME_STORAGE_KEY` (`'nine-men-morris:theme'`), `isThemeId()`, `resolveInitialTheme()`, `applyTheme()`, and `saveTheme()`. Guard all `localStorage` and `window.matchMedia` access safely. Add thorough unit tests in `tests/theme.test.ts`.
 
 **Acceptance criteria:**
-- [x] All 5 `uses:` lines in `.github/workflows/deploy.yml` reference verified 40-character hexadecimal commit SHAs with inline `# vX.Y.Z` tag comments
-- [x] Every pinned action (and any composite sub-action it invokes) targets `node24` (zero `node20` dependencies)
-- [x] `actions/setup-node` specifies `node-version: 24`
-- [x] Existing job `permissions`, `concurrency`, `timeout-minutes`, `persist-credentials: false`, and `cache: npm` are unchanged
+- [ ] `resolveInitialTheme()` returns a valid stored theme from `localStorage` when present, falls back to `'dark'` when `prefers-color-scheme: dark` matches with no saved value, and defaults to `'warm-stone'` otherwise
+- [ ] Invalid/corrupted `localStorage` values are ignored safely, and throwing `localStorage` getters/setters never crash `resolveInitialTheme()` or `saveTheme()`
+- [ ] `applyTheme(theme, target)` sets `data-theme` on `target ?? document.documentElement`
 
 **Verification:**
-- [x] Upstream check: verify each commit SHA matches its upstream GitHub release tag and `action.yml` uses `node24`
-- [x] Manual check: inspect `git diff .github/workflows/deploy.yml` for valid YAML structure and zero unpinned tags
+- [ ] Tests pass: `npx vitest run tests/theme.test.ts`
+- [ ] Typecheck passes: `npm run typecheck`
 
 **Dependencies:** None
 
 **Files likely touched:**
-- `.github/workflows/deploy.yml`
+- `src/ui/theme.ts`
+- `tests/theme.test.ts`
+
+**Estimated scope:** Small (2 files)
+
+---
+
+## Task 2: Wire theme state into controller, header `<select>`, and app bootstrap
+
+**Description:** Add `theme: ThemeId` to `ViewState`, `initialTheme` and `setTheme(theme)` to `GameController`, and `onThemeChange` plus a compact labeled `Theme` `<select id="theme-select" data-action="theme-select">` to `mountShell()` / `renderApp()` in `src/ui/renderer.ts`. Wire `resolveInitialTheme()`, `applyTheme()`, and `saveTheme()` in `src/main.ts`. Add unit and DOM tests in `tests/controller.test.ts` and `tests/renderer.test.ts`.
+
+**Acceptance criteria:**
+- [ ] Header renders a labeled `Theme` `<select>` with all 4 options (`Warm Stone`, `Dark`, `Classic Wood`, `Slate`) synchronized to `view.theme`, and changing it invokes `onThemeChange(theme)`
+- [ ] `controller.setTheme()` updates `view.theme` mid-game (including during active selection, pending capture, Machine thinking, and gameOver) without altering `GameState`, `selectedNode`, `undoStack`, or `pendingTimer`
+- [ ] `bootstrap()` initializes and applies the resolved theme to `document.documentElement`, persists subsequent changes to `localStorage`, and theme changes do not trigger stale board focus restoration
+
+**Verification:**
+- [ ] Tests pass: `npx vitest run tests/controller.test.ts tests/renderer.test.ts tests/theme.test.ts`
+- [ ] Typecheck passes: `npm run typecheck`
+
+**Dependencies:** Task 1
+
+**Files likely touched:**
+- `src/ui/controller.ts`
+- `src/ui/renderer.ts`
+- `src/main.ts`
+- `tests/controller.test.ts`
+- `tests/renderer.test.ts`
+
+**Estimated scope:** Medium (5 files)
+
+---
+
+## Checkpoint: After Tasks 1–2
+- [ ] All tests pass (`npm test`)
+- [ ] Typecheck and lint pass (`npm run typecheck && npm run lint`)
+- [ ] `src/engine/` has zero modifications
+
+---
+
+## Task 3: Tokenize CSS and implement all 4 WCAG AA theme palettes and selector styles
+
+**Description:** Refactor `src/styles/main.css` to eliminate remaining hardcoded color literals (`#faf7f0`, `#fff` on active buttons/hovers/turn-badges, light-biased inset/drop shadows, and undefined `--radius-lg`/`--radius-sm`/`--shadow-soft` references), define complete token sets and `color-scheme` for `:root` / `[data-theme='warm-stone']`, `[data-theme='dark']`, `[data-theme='classic-wood']`, and `[data-theme='slate']`, add a CSP-safe `@media (prefers-color-scheme: dark)` fallback on `:root:not([data-theme])`, and style `.theme-group` / `.theme-select` with `:focus-visible` support for desktop and mobile.
+
+**Acceptance criteria:**
+- [ ] All 4 themes define complete, distinct palettes with `color-scheme` and WCAG AA contrast (≥ 4.5:1 text, ≥ 3:1 UI controls, board lines, stones, focus rings, and legal/capture/machine-move highlights)
+- [ ] Zero hardcoded `#fff` or light-only literals leak into Dark mode; `:root:not([data-theme])` respects `prefers-color-scheme: dark` without any inline script
+- [ ] `.theme-group` and `.theme-select` match existing header pill styling, show a clear `:focus-visible` ring, and wrap cleanly on mobile viewports
+
+**Verification:**
+- [ ] Lint & build succeed: `npm run lint && npm run build`
+- [ ] Manual / visual check: verify all 4 themes and contrast on desktop and mobile widths via `npm run dev` / `npm run preview`
+
+**Dependencies:** Task 2
+
+**Files likely touched:**
+- `src/styles/main.css`
 
 **Estimated scope:** Small (1 file)
 
 ---
 
-## Task 2: Switch Nix flake dev shell to `nodejs_24`
+## Task 4: Fold changes into `SPEC.md`, close delta spec, update backlog, and run final checks
 
-**Description:** Update `flake.nix` to replace `nodejs_22` with `nodejs_24` in `devShells.<system>.default`, keeping `nixpkgs.url` on `github:NixOS/nixpkgs/nixos-26.11` and preserving all four supported systems (`x86_64-linux`, `aarch64-linux`, `x86_64-darwin`, `aarch64-darwin`).
-
-**Acceptance criteria:**
-- [x] `flake.nix` uses `nodejs_24` instead of `nodejs_22`
-- [x] `nixpkgs.url` remains `github:NixOS/nixpkgs/nixos-26.11` and `flake.lock` is unchanged (unless `nodejs_24` requires a lock refresh, in which case ask first)
-- [x] All four target systems and `shellHook` remain intact
-
-**Verification:**
-- [x] Manual / Nix check: inspect `git diff flake.nix` (and run `nix flake check` / `nix develop --command node -v` if Nix is installed)
-
-**Dependencies:** None
-
-**Files likely touched:**
-- `flake.nix`
-
-**Estimated scope:** XS (1 file)
-
----
-
-## Checkpoint: After Tasks 1–2
-- [x] `.github/workflows/deploy.yml` has 5 verified `node24` SHA-pinned actions and `node-version: 24`
-- [x] `flake.nix` uses `nodejs_24`
-- [x] `git status` shows only expected config changes
-
----
-
-## Task 3: Update documentation, fold delta into `SPEC.md`, and run final verification
-
-**Description:** Update stale Node.js 22 references in `README.md` to Node.js 24, fold the Node.js 24 update into `SPEC.md`, mark `spec/SPEC-node-24-upgrade.md` as `Status: implemented`, and run non-regression verification (`npm run typecheck`, `npm run lint`, `npm test -- --coverage`, `npm run build` where available) plus a final `git diff` review.
+**Description:** Fold the shipped Board Themes & Dark Mode feature into `SPEC.md` (updating visuals/controls description and Project Structure), change `spec/SPEC-board-themes.md` header to `Status: implemented`, check off **Board Themes & Dark Mode** in `spec/BACKLOG.md` with a link to `spec/SPEC-board-themes.md`, and run the full verification suite.
 
 **Acceptance criteria:**
-- [x] `README.md` references Node.js 24 with no remaining Node.js 22 references
-- [x] `SPEC.md` reflects Node.js 24 in its Nix flake, Commands, and Project Structure sections
-- [x] `spec/SPEC-node-24-upgrade.md` is updated to `Status: implemented`
-- [x] Zero changes to `src/`, `tests/`, or `package.json`
+- [ ] `SPEC.md` accurately documents the 4 themes, persistence, `prefers-color-scheme` default, and `src/ui/theme.ts` / `tests/theme.test.ts`
+- [ ] `spec/SPEC-board-themes.md` has `Status: implemented` and `spec/BACKLOG.md` checks off **Board Themes & Dark Mode** linking to it
+- [ ] Full suite passes with ≥ 90% coverage on `src/engine/`, zero changes to `src/engine/` or `vite.config.ts` CSP
 
 **Verification:**
-- [x] Search check: `grep -rn "nodejs_22\|Node.js 22\|node-version: 22" .` returns no active references (outside historical `spec/` or `tasks/` records)
-- [x] Build & test check: run `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` (or note if blocked by local environment for CI verification on push)
+- [ ] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
+- [ ] Diff check: `git status` and `git diff --stat` confirm only expected files changed
 
-**Dependencies:** Task 1, Task 2
+**Dependencies:** Task 3
 
 **Files likely touched:**
-- `README.md`
 - `SPEC.md`
-- `spec/SPEC-node-24-upgrade.md`
+- `spec/SPEC-board-themes.md`
+- `spec/BACKLOG.md`
 
 **Estimated scope:** Small (3 files)
 
 ---
 
 ## Checkpoint: Complete
-- [x] All acceptance criteria in `spec/SPEC-node-24-upgrade.md` satisfied
-- [x] Ready for human review and push to verify zero Node.js 20 warnings in GitHub Actions
+- [ ] All acceptance criteria in `spec/SPEC-board-themes.md` satisfied
+- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` all pass
+- [ ] Ready for human review
