@@ -1,6 +1,6 @@
 # Spec Delta: Board Themes & Dark Mode
 
-Status: proposed
+Status: implemented
 
 ## Objective
 

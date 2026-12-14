@@ -39,13 +39,13 @@ src/ui/theme.ts (ThemeId, THEMES, resolveInitialTheme, applyTheme, saveTheme)
 
 ### Phase 2: Visual Palettes, Accessibility & Closure
 - [x] Task 3: Tokenize `src/styles/main.css`, implement all 4 WCAG AA theme palettes, dark-mode CSS fallback, and header selector styling
-- [ ] Task 4: Fold shipped changes into `SPEC.md`, mark `spec/SPEC-board-themes.md` implemented, update `spec/BACKLOG.md`, and run full verification
+- [x] Task 4: Fold shipped changes into `SPEC.md`, mark `spec/SPEC-board-themes.md` implemented, update `spec/BACKLOG.md`, and run full verification
 
 ### Checkpoint: Complete
-- [ ] All acceptance criteria in `spec/SPEC-board-themes.md` met
-- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
-- [ ] Visual check across all 4 themes on desktop and mobile viewports
-- [ ] Ready for review
+- [x] All acceptance criteria in `spec/SPEC-board-themes.md` met
+- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
+- [x] Visual check across all 4 themes on desktop and mobile viewports
+- [x] Ready for review
 
 ## Risks and Mitigations
 

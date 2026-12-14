@@ -86,13 +86,13 @@ Plan: `tasks/plan.md`
 **Description:** Fold the shipped Board Themes & Dark Mode feature into `SPEC.md` (updating visuals/controls description and Project Structure), change `spec/SPEC-board-themes.md` header to `Status: implemented`, check off **Board Themes & Dark Mode** in `spec/BACKLOG.md` with a link to `spec/SPEC-board-themes.md`, and run the full verification suite.
 
 **Acceptance criteria:**
-- [ ] `SPEC.md` accurately documents the 4 themes, persistence, `prefers-color-scheme` default, and `src/ui/theme.ts` / `tests/theme.test.ts`
-- [ ] `spec/SPEC-board-themes.md` has `Status: implemented` and `spec/BACKLOG.md` checks off **Board Themes & Dark Mode** linking to it
-- [ ] Full suite passes with ≥ 90% coverage on `src/engine/`, zero changes to `src/engine/` or `vite.config.ts` CSP
+- [x] `SPEC.md` accurately documents the 4 themes, persistence, `prefers-color-scheme` default, and `src/ui/theme.ts` / `tests/theme.test.ts`
+- [x] `spec/SPEC-board-themes.md` has `Status: implemented` and `spec/BACKLOG.md` checks off **Board Themes & Dark Mode** linking to it
+- [x] Full suite passes with ≥ 90% coverage on `src/engine/`, zero changes to `src/engine/` or `vite.config.ts` CSP
 
 **Verification:**
-- [ ] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
-- [ ] Diff check: `git status` and `git diff --stat` confirm only expected files changed
+- [x] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
+- [x] Diff check: `git status` and `git diff --stat` confirm only expected files changed
 
 **Dependencies:** Task 3
 
@@ -106,6 +106,6 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: Complete
-- [ ] All acceptance criteria in `spec/SPEC-board-themes.md` satisfied
-- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` all pass
-- [ ] Ready for human review
+- [x] All acceptance criteria in `spec/SPEC-board-themes.md` satisfied
+- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` all pass
+- [x] Ready for human review

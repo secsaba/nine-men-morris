@@ -34,7 +34,7 @@ Build a clean, aesthetic, playable **Nine Men's Morris** web game hosted on **Gi
      - Capture: distinct visual indicator on the intersection where the human piece was removed.
    - **Legal Move Highlighting**: During the Movement and Flying phases (when no pieces remain to add), selecting one of the human player's pieces highlights **every legal destination intersection** on the board (adjacent empty nodes in Moving phase; all empty nodes in Flying phase). Clicking a highlighted intersection executes the move; clicking another owned piece switches selection; clicking the selected piece again deselects it.
    - **Capture Prompt Highlighting**: When the human forms a mill, all legally capturable opponent pieces are highlighted so the player knows exactly which pieces can be taken.
-   - **Status, Controls & Move History**: Compact header/panel displaying current turn, current phase/prompt (e.g., *"Your turn — place a piece"*, *"Mill! Choose a machine piece to remove"*, *"Machine is thinking..."*), difficulty selector, **First: You | Machine** selector (applied on next New Game), **Undo** button (rewinding to the Human's previous decision point across normal turns, pending capture, Machine thinking, and gameOver), New Game button, and a scrollable algebraic **Move History** panel (`d7`, `d7 ×g4`, `d7–d6`, `d7–d6 ×g4`) below the board.
+   - **Status, Controls & Move History**: Compact header/panel displaying current turn, current phase/prompt (e.g., *"Your turn — place a piece"*, *"Mill! Choose a machine piece to remove"*, *"Machine is thinking..."*), difficulty selector, **First: You | Machine** selector (applied on next New Game), **Theme** selector (**Warm Stone**, **Dark**, **Classic Wood**, **Slate** — applied immediately via `data-theme`, persisted in `localStorage`, defaulting to Dark when OS `prefers-color-scheme: dark` matches), **Undo** button (rewinding to the Human's previous decision point across normal turns, pending capture, Machine thinking, and gameOver), New Game button, and a scrollable algebraic **Move History** panel (`d7`, `d7 ×g4`, `d7–d6`, `d7–d6 ×g4`) below the board.
 
 4. **Nix Flake Development Environment & GitHub Pages Deployment**
    - `flake.nix` provides a reproducible `devShell` (`nix develop`) pinned to `nixos-26.11` with Node.js 24 LTS and git.
@@ -119,14 +119,17 @@ nine-men-morris/
 │   │   └── ai.ts              # Easy / Medium / Hard AI (minimax + alpha-beta pruning)
 │   └── ui/
 │       ├── renderer.ts        # SVG board renderer, piece trays, move/legal highlights, history panel
-│       └── controller.ts      # User interaction, selection, undo/history stack, async AI turns
+│       ├── historyPanel.ts    # Scrollable algebraic move history panel
+│       ├── theme.ts           # Theme catalog (Warm Stone, Dark, Classic Wood, Slate), persistence & OS fallback
+│       └── controller.ts      # User interaction, selection, theme/firstPlayer state, undo/history stack, async AI turns
 └── tests/
     ├── board.test.ts          # Graph symmetry, adjacency, mill definitions
     ├── rules.test.ts          # Placement, movement, flying, mill/capture edge cases, win/draw, startingPlayer
     ├── notation.test.ts       # Pure algebraic notation formatting
     ├── ai.test.ts             # Legal move generation, mill capture priority, difficulty bounds & latency
-    ├── controller.test.ts     # Interactive flows, firstPlayer preference, undo & history stack
-    └── renderer.test.ts       # happy-dom DOM tests: a11y, keyboard nav, focus restoration, history panel
+    ├── controller.test.ts     # Interactive flows, firstPlayer/theme preferences, undo & history stack
+    ├── renderer.test.ts       # happy-dom DOM tests: a11y, keyboard nav, focus restoration, theme select, history panel
+    └── theme.test.ts          # Theme validation, localStorage persistence, prefers-color-scheme fallback
 ```
 
 ---
@@ -208,15 +211,11 @@ export function getLegalDestinations(state: GameState, from: NodeId): readonly N
 
 ---
 
-## Out of Scope (Deferred)
+## Out of Scope
 
-### Future Features (V3+)
-- **Local 2-player (Pass & Play) mode** — deferred to V3.
 - **Online multiplayer / matchmaking / leaderboards** — requires backend infrastructure; incompatible with pure static GitHub Pages.
-- **Sound effects & custom board themes** — polish deferred to V3.
 
-### Future Engineering Polish
-- **Offload Hard AI to a Vite Web Worker** — keeps the main thread completely responsive during the ~900ms Hard search.
+Planned V3+ features and engineering polish are tracked in [`spec/BACKLOG.md`](spec/BACKLOG.md).
 
 ---
 
