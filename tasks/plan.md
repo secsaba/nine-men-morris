@@ -38,7 +38,7 @@ src/ui/theme.ts (ThemeId, THEMES, resolveInitialTheme, applyTheme, saveTheme)
 - [x] Theme selection updates `data-theme` and `localStorage` without interrupting gameplay
 
 ### Phase 2: Visual Palettes, Accessibility & Closure
-- [ ] Task 3: Tokenize `src/styles/main.css`, implement all 4 WCAG AA theme palettes, dark-mode CSS fallback, and header selector styling
+- [x] Task 3: Tokenize `src/styles/main.css`, implement all 4 WCAG AA theme palettes, dark-mode CSS fallback, and header selector styling
 - [ ] Task 4: Fold shipped changes into `SPEC.md`, mark `spec/SPEC-board-themes.md` implemented, update `spec/BACKLOG.md`, and run full verification
 
 ### Checkpoint: Complete

@@ -64,13 +64,13 @@ Plan: `tasks/plan.md`
 **Description:** Refactor `src/styles/main.css` to eliminate remaining hardcoded color literals (`#faf7f0`, `#fff` on active buttons/hovers/turn-badges, light-biased inset/drop shadows, and undefined `--radius-lg`/`--radius-sm`/`--shadow-soft` references), define complete token sets and `color-scheme` for `:root` / `[data-theme='warm-stone']`, `[data-theme='dark']`, `[data-theme='classic-wood']`, and `[data-theme='slate']`, add a CSP-safe `@media (prefers-color-scheme: dark)` fallback on `:root:not([data-theme])`, and style `.theme-group` / `.theme-select` with `:focus-visible` support for desktop and mobile.
 
 **Acceptance criteria:**
-- [ ] All 4 themes define complete, distinct palettes with `color-scheme` and WCAG AA contrast (≥ 4.5:1 text, ≥ 3:1 UI controls, board lines, stones, focus rings, and legal/capture/machine-move highlights)
-- [ ] Zero hardcoded `#fff` or light-only literals leak into Dark mode; `:root:not([data-theme])` respects `prefers-color-scheme: dark` without any inline script
-- [ ] `.theme-group` and `.theme-select` match existing header pill styling, show a clear `:focus-visible` ring, and wrap cleanly on mobile viewports
+- [x] All 4 themes define complete, distinct palettes with `color-scheme` and WCAG AA contrast (≥ 4.5:1 text, ≥ 3:1 UI controls, board lines, stones, focus rings, and legal/capture/machine-move highlights)
+- [x] Zero hardcoded `#fff` or light-only literals leak into Dark mode; `:root:not([data-theme])` respects `prefers-color-scheme: dark` without any inline script
+- [x] `.theme-group` and `.theme-select` match existing header pill styling, show a clear `:focus-visible` ring, and wrap cleanly on mobile viewports
 
 **Verification:**
-- [ ] Lint & build succeed: `npm run lint && npm run build`
-- [ ] Manual / visual check: verify all 4 themes and contrast on desktop and mobile widths via `npm run dev` / `npm run preview`
+- [x] Lint & build succeed: `npm run lint && npm run build`
+- [x] Manual / visual check: verify all 4 themes and contrast on desktop and mobile widths via `npm run dev` / `npm run preview`
 
 **Dependencies:** Task 2
 
