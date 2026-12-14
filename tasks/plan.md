@@ -34,7 +34,7 @@ src/ui/sound.ts (Web Audio synthesis, SoundPlayer, localStorage persistence)
 ## Task List
 
 ### Phase 1: Sound Engine & Controller Integration
-- [ ] Task 1: Create Web Audio synthesizer and mute persistence module (`src/ui/sound.ts`) with unit tests (`tests/sound.test.ts`)
+- [x] Task 1: Create Web Audio synthesizer and mute persistence module (`src/ui/sound.ts`) with unit tests (`tests/sound.test.ts`)
 - [ ] Task 2: Integrate sound triggers and mute state into `GameController` (`src/ui/controller.ts`) with unit tests (`tests/controller.test.ts`)
 
 ### Checkpoint: Phase 1

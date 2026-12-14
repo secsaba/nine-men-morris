@@ -8,13 +8,13 @@ Plan: `tasks/plan.md`
 **Description:** Create `src/ui/sound.ts` exporting `SoundEffect` (`'place' | 'slide' | 'fly' | 'capture' | 'mill' | 'win' | 'loss' | 'draw'`), `SoundPlayer`, `SOUND_STORAGE_KEY = 'nine-men-morris:sound-muted'`, `resolveInitialMuted()`, `saveMuted(muted)`, `createNoopSoundPlayer()`, and `createSoundPlayer(options?)`. Implement Web Audio synthesis for all 8 cues using oscillators, filtered noise bursts, and smooth gain envelopes (peak gain ≤ `0.25`) with `delaySec` timeline scheduling, lazy autoplay-safe `AudioContext` initialization (`AudioContext` / `webkitAudioContext`), silent `resume()` error handling, and full guards for missing/throwing Web Audio or `localStorage`. Add unit tests in `tests/sound.test.ts` using an injectable fake `AudioContext` factory.
 
 **Acceptance criteria:**
-- [ ] All 8 `SoundEffect` cues synthesize cleanly via Web Audio nodes with smooth envelopes, `delaySec` support, and no external assets or runtime dependencies
-- [ ] `resolveInitialMuted()` defaults to `false` (sound on), reads `'true'`/`'false'` from `nine-men-morris:sound-muted`, and degrades safely when `localStorage` is missing or throws
-- [ ] `AudioContext` is created lazily on first unmuted `play()`/`unlock()`, safely handles `suspended` state and rejected `resume()`, and never throws when muted or when Web Audio is unavailable
+- [x] All 8 `SoundEffect` cues synthesize cleanly via Web Audio nodes with smooth envelopes, `delaySec` support, and no external assets or runtime dependencies
+- [x] `resolveInitialMuted()` defaults to `false` (sound on), reads `'true'`/`'false'` from `nine-men-morris:sound-muted`, and degrades safely when `localStorage` is missing or throws
+- [x] `AudioContext` is created lazily on first unmuted `play()`/`unlock()`, safely handles `suspended` state and rejected `resume()`, and never throws when muted or when Web Audio is unavailable
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/sound.test.ts`
-- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [x] Tests pass: `npx vitest run tests/sound.test.ts`
+- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** None
 
