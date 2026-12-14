@@ -18,6 +18,7 @@ export interface ViewState {
   readonly difficulty: Difficulty;
   readonly firstPlayer: Player;
   readonly theme: ThemeId;
+  readonly isMuted: boolean;
   readonly selectedNode: NodeId | null;
   readonly legalDestinations: readonly NodeId[];
   readonly capturableNodes: readonly NodeId[];

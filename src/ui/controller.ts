@@ -8,6 +8,7 @@ import {
 } from '../engine/rules';
 import type { Difficulty, GameState, HistoryEntry, Move, NodeId, Player } from '../engine/types';
 import type { ViewState } from './renderer';
+import { createNoopSoundPlayer, type SoundEffect, type SoundPlayer } from './sound';
 import { DEFAULT_THEME, type ThemeId } from './theme';
 
 interface UndoSnapshot {
@@ -20,6 +21,8 @@ export interface ControllerOptions {
   readonly initialDifficulty?: Difficulty;
   readonly initialFirstPlayer?: Player;
   readonly initialTheme?: ThemeId;
+  readonly initialMuted?: boolean;
+  readonly soundPlayer?: SoundPlayer;
   readonly aiDelayMs?: number;
   readonly aiCaptureDelayMs?: number;
   readonly onRender: (view: ViewState) => void;
@@ -30,6 +33,8 @@ export class GameController {
   private difficulty: Difficulty;
   private firstPlayer: Player;
   private theme: ThemeId;
+  private isMuted: boolean;
+  private readonly soundPlayer: SoundPlayer;
   private selectedNode: NodeId | null = null;
   private isMachineThinking = false;
   private history: readonly HistoryEntry[] = [];
@@ -45,6 +50,11 @@ export class GameController {
     this.game = options.initialState ?? createInitialState(this.firstPlayer);
     this.difficulty = options.initialDifficulty ?? 'medium';
     this.theme = options.initialTheme ?? DEFAULT_THEME;
+    this.isMuted = options.initialMuted ?? options.soundPlayer?.isMuted() ?? false;
+    this.soundPlayer = options.soundPlayer ?? createNoopSoundPlayer(this.isMuted);
+    if (this.soundPlayer.isMuted() !== this.isMuted) {
+      this.soundPlayer.setMuted(this.isMuted);
+    }
     this.aiDelayMs = options.aiDelayMs ?? 300;
     this.aiCaptureDelayMs = options.aiCaptureDelayMs ?? 360;
     this.onRender = options.onRender;
@@ -73,6 +83,7 @@ export class GameController {
       difficulty: this.difficulty,
       firstPlayer: this.firstPlayer,
       theme: this.theme,
+      isMuted: this.isMuted,
       selectedNode: this.selectedNode,
       legalDestinations,
       capturableNodes,
@@ -151,6 +162,16 @@ export class GameController {
     }
     this.theme = theme;
     this.emit();
+  }
+
+  public toggleMute(): boolean {
+    this.isMuted = !this.isMuted;
+    this.soundPlayer.setMuted(this.isMuted);
+    if (!this.isMuted) {
+      this.soundPlayer.unlock();
+    }
+    this.emit();
+    return this.isMuted;
   }
 
   public undo(): void {
@@ -241,6 +262,8 @@ export class GameController {
       return nextGame;
     }
 
+    this.playMoveSounds(move, nextGame);
+
     if (move.type === 'capture' && this.history.length > 0) {
       const prev = this.history[this.history.length - 1];
       if (prev) {
@@ -265,6 +288,39 @@ export class GameController {
     };
     this.history = [...this.history, entry];
     return nextGame;
+  }
+
+  private playMoveSounds(move: Move, nextGame: GameState): void {
+    const last = nextGame.lastMove;
+    if (last === null) {
+      return;
+    }
+
+    let primary: SoundEffect;
+    if (move.type === 'capture') {
+      primary = 'capture';
+    } else if (last.action === 'place') {
+      primary = 'place';
+    } else if (last.action === 'fly') {
+      primary = 'fly';
+    } else {
+      primary = 'slide';
+    }
+    this.soundPlayer.play(primary, 0);
+
+    if (nextGame.pendingCapture) {
+      this.soundPlayer.play('mill', 0.06);
+    }
+
+    if (nextGame.phase === 'gameOver' && nextGame.result !== null) {
+      const outcome: SoundEffect =
+        nextGame.result.kind === 'draw'
+          ? 'draw'
+          : nextGame.result.winner === 'human'
+            ? 'win'
+            : 'loss';
+      this.soundPlayer.play(outcome, 0.12);
+    }
   }
 
   private clearTimer(): void {

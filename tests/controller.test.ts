@@ -3,6 +3,44 @@ import { createInitialState } from '../src/engine/rules';
 import type { Cell, GameState, Player } from '../src/engine/types';
 import { GameController } from '../src/ui/controller';
 import type { ViewState } from '../src/ui/renderer';
+import type { SoundEffect, SoundPlayer } from '../src/ui/sound';
+
+interface RecordedSound {
+  readonly effect: SoundEffect;
+  readonly delaySec: number;
+}
+
+function createSpySoundPlayer(initialMuted = false): {
+  player: SoundPlayer;
+  played: RecordedSound[];
+  setMutedCalls: boolean[];
+  unlockCalls: number;
+} {
+  let muted = initialMuted;
+  const played: RecordedSound[] = [];
+  const setMutedCalls: boolean[] = [];
+  const spy = {
+    played,
+    setMutedCalls,
+    unlockCalls: 0,
+    player: {
+      play(effect: SoundEffect, delaySec = 0): void {
+        played.push({ effect, delaySec });
+      },
+      isMuted(): boolean {
+        return muted;
+      },
+      setMuted(nextMuted: boolean): void {
+        muted = nextMuted;
+        setMutedCalls.push(nextMuted);
+      },
+      unlock(): void {
+        spy.unlockCalls += 1;
+      },
+    } satisfies SoundPlayer,
+  };
+  return spy;
+}
 
 function makeBoard(pieces: Readonly<Record<number, Player>>): readonly Cell[] {
   const board: Cell[] = Array.from({ length: 24 }, () => null);
@@ -713,5 +751,235 @@ describe('GameController interactions', () => {
     expect(afterOverSwitch.game.result).toEqual(gameOverState.result);
     expect(afterOverSwitch.canUndo).toBe(false);
     overController.destroy();
+  });
+
+  it('plays place sounds for Human and Machine turns and toggles mute state cleanly', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const sound = createSpySoundPlayer(false);
+
+    const controller = new GameController({
+      soundPlayer: sound.player,
+      aiDelayMs: 100,
+      onRender: (view) => views.push(view),
+    });
+
+    expect(controller.getViewState().isMuted).toBe(false);
+    expect(sound.played).toEqual([]);
+
+    controller.selectNode(0);
+    expect(sound.played).toEqual([{ effect: 'place', delaySec: 0 }]);
+
+    vi.advanceTimersByTime(100);
+    expect(sound.played).toEqual([
+      { effect: 'place', delaySec: 0 },
+      { effect: 'place', delaySec: 0 },
+    ]);
+
+    controller.toggleMute();
+    expect(views.at(-1)!.isMuted).toBe(true);
+    expect(sound.setMutedCalls).toEqual([true]);
+    expect(sound.unlockCalls).toBe(0);
+
+    controller.toggleMute();
+    expect(views.at(-1)!.isMuted).toBe(false);
+    expect(sound.setMutedCalls).toEqual([true, false]);
+    expect(sound.unlockCalls).toBe(1);
+
+    // Toggling mute does not play any board sound
+    expect(sound.played).toHaveLength(2);
+    controller.destroy();
+  });
+
+  it('plays slide, fly, mill, capture, and win/loss/draw cues with expected offsets', () => {
+    vi.useFakeTimers();
+
+    // 1) Slide + mill + capture -> win (Machine reduced to 2 pieces)
+    const winSetup: GameState = {
+      ...createInitialState(),
+      phase: 'moving',
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        3: 'human', // adjacent to 2 -> sliding 3->2 forms mill [0,1,2]
+        9: 'human',
+        8: 'machine',
+        12: 'machine',
+        16: 'machine', // 3 machine pieces -> capture reduces to 2 -> Human wins
+      }),
+      unplaced: { human: 0, machine: 0 },
+    };
+    const winSound = createSpySoundPlayer();
+    const winController = new GameController({
+      initialState: winSetup,
+      soundPlayer: winSound.player,
+      onRender: () => {},
+    });
+
+    // Selecting a piece plays no sound
+    winController.selectNode(3);
+    expect(winSound.played).toEqual([]);
+
+    // Slide 3 -> 2 forms mill [0,1,2]
+    winController.selectNode(2);
+    expect(winSound.played).toEqual([
+      { effect: 'slide', delaySec: 0 },
+      { effect: 'mill', delaySec: 0.06 },
+    ]);
+
+    // Capture Machine stone at 8 -> Human wins
+    winController.selectNode(8);
+    expect(winSound.played).toEqual([
+      { effect: 'slide', delaySec: 0 },
+      { effect: 'mill', delaySec: 0.06 },
+      { effect: 'capture', delaySec: 0 },
+      { effect: 'win', delaySec: 0.12 },
+    ]);
+    winController.destroy();
+
+    // 2) Fly sound (Human has exactly 3 pieces)
+    const flySetup: GameState = {
+      ...createInitialState(),
+      phase: 'moving',
+      board: makeBoard({
+        0: 'human',
+        5: 'human',
+        18: 'human',
+        8: 'machine',
+        9: 'machine',
+        12: 'machine',
+        16: 'machine',
+      }),
+      unplaced: { human: 0, machine: 0 },
+    };
+    const flySound = createSpySoundPlayer();
+    const flyController = new GameController({
+      initialState: flySetup,
+      soundPlayer: flySound.player,
+      aiDelayMs: 1000,
+      onRender: () => {},
+    });
+    flyController.selectNode(0);
+    flyController.selectNode(23); // non-adjacent fly
+    expect(flySound.played).toEqual([{ effect: 'fly', delaySec: 0 }]);
+    flyController.destroy();
+
+    // 3) Draw sound (50-move no-capture draw triggered on next move)
+    const drawSetup: GameState = {
+      ...createInitialState(),
+      phase: 'moving',
+      board: makeBoard({
+        0: 'human',
+        5: 'human',
+        18: 'human',
+        20: 'human',
+        8: 'machine',
+        9: 'machine',
+        12: 'machine',
+        16: 'machine',
+      }),
+      unplaced: { human: 0, machine: 0 },
+      halfMovesSinceCapture: 49,
+    };
+    const drawSound = createSpySoundPlayer();
+    const drawController = new GameController({
+      initialState: drawSetup,
+      soundPlayer: drawSound.player,
+      onRender: () => {},
+    });
+    drawController.selectNode(0);
+    drawController.selectNode(1);
+    expect(drawSound.played).toEqual([
+      { effect: 'slide', delaySec: 0 },
+      { effect: 'draw', delaySec: 0.12 },
+    ]);
+    drawController.destroy();
+
+    // 4) Loss sound (Machine wins by trapping Human or reducing Human to 2)
+    const lossSetup: GameState = {
+      ...createInitialState(),
+      phase: 'moving',
+      currentPlayer: 'machine',
+      pendingCapture: true,
+      board: makeBoard({
+        0: 'machine',
+        1: 'machine',
+        2: 'machine',
+        16: 'machine',
+        8: 'human',
+        12: 'human',
+        19: 'human',
+      }),
+      unplaced: { human: 0, machine: 0 },
+      lastMove: {
+        player: 'machine',
+        action: 'move',
+        from: 3,
+        to: 2,
+        captured: null,
+      },
+    };
+    const lossSound = createSpySoundPlayer();
+    const lossController = new GameController({
+      initialState: lossSetup,
+      soundPlayer: lossSound.player,
+      aiDelayMs: 50,
+      onRender: () => {},
+    });
+    vi.advanceTimersByTime(50);
+    expect(lossSound.played).toEqual([
+      { effect: 'capture', delaySec: 0 },
+      { effect: 'loss', delaySec: 0.12 },
+    ]);
+    lossController.destroy();
+  });
+
+  it('plays no board sounds on select/deselect, invalid clicks, undo, newGame, or settings changes', () => {
+    vi.useFakeTimers();
+    const sound = createSpySoundPlayer();
+    const movingState: GameState = {
+      ...createInitialState(),
+      phase: 'moving',
+      board: makeBoard({
+        0: 'human',
+        5: 'human',
+        18: 'human',
+        20: 'human',
+        8: 'machine',
+        9: 'machine',
+        12: 'machine',
+        16: 'machine',
+      }),
+      unplaced: { human: 0, machine: 0 },
+    };
+    const controller = new GameController({
+      initialState: movingState,
+      soundPlayer: sound.player,
+      aiDelayMs: 1000,
+      onRender: () => {},
+    });
+
+    // Select & deselect
+    controller.selectNode(0);
+    controller.selectNode(0);
+    // Invalid click on opponent node
+    controller.selectNode(8);
+    // Settings changes
+    controller.setDifficulty('hard');
+    controller.setFirstPlayer('machine');
+    controller.setTheme('dark');
+    expect(sound.played).toEqual([]);
+
+    // Make one valid move so Undo is available
+    controller.selectNode(0);
+    controller.selectNode(1);
+    expect(sound.played).toEqual([{ effect: 'slide', delaySec: 0 }]);
+
+    // Undo and New Game must not emit any additional sounds
+    controller.undo();
+    controller.setFirstPlayer('human');
+    controller.newGame();
+    expect(sound.played).toEqual([{ effect: 'slide', delaySec: 0 }]);
+    controller.destroy();
   });
 });

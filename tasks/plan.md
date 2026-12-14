@@ -35,11 +35,11 @@ src/ui/sound.ts (Web Audio synthesis, SoundPlayer, localStorage persistence)
 
 ### Phase 1: Sound Engine & Controller Integration
 - [x] Task 1: Create Web Audio synthesizer and mute persistence module (`src/ui/sound.ts`) with unit tests (`tests/sound.test.ts`)
-- [ ] Task 2: Integrate sound triggers and mute state into `GameController` (`src/ui/controller.ts`) with unit tests (`tests/controller.test.ts`)
+- [x] Task 2: Integrate sound triggers and mute state into `GameController` (`src/ui/controller.ts`) with unit tests (`tests/controller.test.ts`)
 
 ### Checkpoint: Phase 1
-- [ ] `npm test`, `npm run typecheck`, and `npm run lint` pass
-- [ ] All 8 sound cues, lazy unlock, persistence, and controller event mappings are verified
+- [x] `npm test`, `npm run typecheck`, and `npm run lint` pass
+- [x] All 8 sound cues, lazy unlock, persistence, and controller event mappings are verified
 
 ### Phase 2: Header Mute Toggle UI & Bootstrap Wiring
 - [ ] Task 3: Add accessible Mute toggle control (`src/ui/renderer.ts`, `src/styles/main.css`), wire `src/main.ts`, and add DOM tests (`tests/renderer.test.ts`)

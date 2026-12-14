@@ -31,13 +31,13 @@ Plan: `tasks/plan.md`
 **Description:** Extend `ControllerOptions` in `src/ui/controller.ts` with optional `initialMuted?: boolean` and `soundPlayer?: SoundPlayer` (defaulting to `false` and `createNoopSoundPlayer()`), add `isMuted: boolean` to `ViewState` in `src/ui/renderer.ts`, and expose `toggleMute(): void` on `GameController` (syncing `soundPlayer.setMuted(...)` and unlocking on unmute). Trigger sounds in `commitMove()` for genuine forward Human and Machine moves (`place`, `slide`, `fly`, `capture`, delayed `mill` at `0.06s` when `pendingCapture` is true, and delayed `win`/`loss`/`draw` at `0.12s` on `gameOver`), ensuring no sounds play on piece selection, invalid clicks, Undo, New Game, or settings changes. Add unit tests in `tests/controller.test.ts`.
 
 **Acceptance criteria:**
-- [ ] Human and Machine placements, slides, flies, mills, captures, and win/loss/draw transitions play the exact expected `SoundEffect` cues and offsets
-- [ ] Piece select/deselect, invalid clicks, Undo, New Game, difficulty/first-player/theme changes, and mute toggling emit zero board sound cues
-- [ ] `toggleMute()` flips `ViewState.isMuted`, updates `soundPlayer.setMuted(...)`, and triggers a view update
+- [x] Human and Machine placements, slides, flies, mills, captures, and win/loss/draw transitions play the exact expected `SoundEffect` cues and offsets
+- [x] Piece select/deselect, invalid clicks, Undo, New Game, difficulty/first-player/theme changes, and mute toggling emit zero board sound cues
+- [x] `toggleMute()` flips `ViewState.isMuted`, updates `soundPlayer.setMuted(...)`, and triggers a view update
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/controller.test.ts tests/sound.test.ts`
-- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [x] Tests pass: `npx vitest run tests/controller.test.ts tests/sound.test.ts`
+- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** Task 1
 
@@ -52,9 +52,9 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: After Tasks 1–2
-- [ ] All tests pass (`npm test`)
-- [ ] Typecheck and lint pass (`npm run typecheck && npm run lint`)
-- [ ] Sound synthesis, persistence, and controller event-to-sound mapping are verified
+- [x] All tests pass (`npm test`)
+- [x] Typecheck and lint pass (`npm run typecheck && npm run lint`)
+- [x] Sound synthesis, persistence, and controller event-to-sound mapping are verified
 
 ---
 

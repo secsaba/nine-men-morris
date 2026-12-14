@@ -14,6 +14,7 @@ function makeView(overrides: Partial<ViewState> = {}): ViewState {
     difficulty: 'medium',
     firstPlayer: 'human',
     theme: 'warm-stone',
+    isMuted: false,
     selectedNode: null,
     legalDestinations: [],
     capturableNodes: [],
