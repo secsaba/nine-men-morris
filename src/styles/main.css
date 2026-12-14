@@ -628,6 +628,41 @@ body {
   pointer-events: none;
 }
 
+.stone-visual {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.stone-visual--animating {
+  opacity: 0;
+}
+
+.stone-visual--placed {
+  animation: stone-place-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animation-layer {
+  pointer-events: none;
+}
+
+.moving-stone-ghost {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.moving-stone-ghost--flying .stone-human,
+.moving-stone-ghost--flying .stone-machine {
+  filter: drop-shadow(0 10px 10px var(--shadow-stone-machine));
+}
+
+.capture-ghost {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  animation: stone-capture-out 220ms ease-in forwards;
+}
+
 /* Highlights */
 .highlight-legal-ring {
   fill: var(--accent-legal-soft);
@@ -874,11 +909,35 @@ body {
   }
 }
 
+@keyframes stone-place-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes stone-capture-out {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .highlight-legal-ring,
   .highlight-capture-ring,
   .mill-highlight-glow,
-  .mill-stone-halo {
+  .mill-stone-halo,
+  .stone-visual--placed,
+  .capture-ghost {
     animation: none;
   }
 }

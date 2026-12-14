@@ -62,13 +62,13 @@ Plan: `tasks/plan.md`
 **Description:** In `src/ui/renderer.ts`, track `historyLength` on `AppShell.lastArena` and implement `detectMoveTransition()` so animations fire only on genuine forward moves (`place`, `slide`, `fly`, `capture`) and never on selection, `isMachineThinking`, theme/control changes, Undo, or New Game. Wrap each stone + shine in `<g class="stone-visual">` and add a top-level `<g class="animation-layer" aria-hidden="true">` for moving stones (WAAPI `Element.animate` glide ~220ms for Slide; lift-and-glide ~320ms with mid-flight scale + elevated shadow for Fly) and capture fade-out ghosts (~220ms CSS animation). Guard `Element.animate` and `window.matchMedia('(prefers-reduced-motion: reduce)')` so headless environments and reduced-motion users degrade cleanly without inline `style=` attributes. Add CSS keyframes and reduced-motion rules in `src/styles/main.css` and comprehensive DOM tests in `tests/renderer.test.ts`.
 
 **Acceptance criteria:**
-- [ ] Forward `place`, `move` (slide), `fly`, and `capture` transitions (for both Human and Machine) trigger the corresponding CSS/WAAPI animation with zero inline `style=` attributes
-- [ ] Selection changes, `isMachineThinking` toggles, theme/difficulty/first-player changes, Undo, and New Game do not trigger move animations, and keyboard Tab order / focus restoration are unaffected
-- [ ] With `prefers-reduced-motion: reduce` or missing `Element.animate`, motion animations are skipped cleanly and destination stones remain immediately visible
+- [x] Forward `place`, `move` (slide), `fly`, and `capture` transitions (for both Human and Machine) trigger the corresponding CSS/WAAPI animation with zero inline `style=` attributes
+- [x] Selection changes, `isMachineThinking` toggles, theme/difficulty/first-player changes, Undo, and New Game do not trigger move animations, and keyboard Tab order / focus restoration are unaffected
+- [x] With `prefers-reduced-motion: reduce` or missing `Element.animate`, motion animations are skipped cleanly and destination stones remain immediately visible
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts`
-- [ ] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
+- [x] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts`
+- [x] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
 
 **Dependencies:** Task 2
 

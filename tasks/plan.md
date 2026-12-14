@@ -43,7 +43,7 @@ src/engine/rules.ts (getMillsAtNode)
 - [x] Single and double mills highlight cleanly across themes and clear on the next non-mill move
 
 ### Phase 2: Piece Motion Animations & Closure
-- [ ] Task 3: Implement CSP-safe Slide, Fly, Place, and Capture animations with forward-transition detection, reduced-motion handling, and DOM tests
+- [x] Task 3: Implement CSP-safe Slide, Fly, Place, and Capture animations with forward-transition detection, reduced-motion handling, and DOM tests
 - [ ] Task 4: Fold shipped changes into `SPEC.md`, mark `spec/SPEC-animations-mill-highlights.md` implemented, update `spec/BACKLOG.md`, and run full verification
 
 ### Checkpoint: Complete

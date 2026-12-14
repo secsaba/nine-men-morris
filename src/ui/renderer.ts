@@ -8,6 +8,7 @@ import type {
   LastMove,
   NodeId,
   Player,
+  Point,
 } from '../engine/types';
 import { renderHistoryPanel } from './historyPanel';
 import { isThemeId, THEMES, type ThemeId } from './theme';
@@ -240,6 +241,42 @@ function isNodeInteractive(view: ViewState, node: NodeId): boolean {
   return game.board[node] === 'human' || legalDestinations.includes(node);
 }
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+type MoveTransition =
+  | { readonly kind: 'place'; readonly to: NodeId; readonly player: Player }
+  | { readonly kind: 'slide'; readonly from: NodeId; readonly to: NodeId; readonly player: Player }
+  | { readonly kind: 'fly'; readonly from: NodeId; readonly to: NodeId; readonly player: Player }
+  | { readonly kind: 'capture'; readonly node: NodeId; readonly player: Player };
+
+function createStoneVisual(pt: Point, player: Player, extraClass = ''): SVGGElement {
+  const stoneGroup = svgEl('g', {
+    class: extraClass ? `stone-visual ${extraClass}` : 'stone-visual',
+  });
+  stoneGroup.appendChild(
+    svgEl('circle', {
+      cx: pt.x,
+      cy: pt.y,
+      r: 20,
+      class: player === 'human' ? 'stone-human' : 'stone-machine',
+    }),
+  );
+  stoneGroup.appendChild(
+    svgEl('circle', {
+      cx: pt.x - 6,
+      cy: pt.y - 6,
+      r: 5,
+      class: 'stone-shine',
+    }),
+  );
+  return stoneGroup;
+}
+
 function renderMillHighlights(mills: readonly Mill[]): SVGGElement {
   const group = svgEl('g', { class: 'mill-highlights', 'aria-hidden': 'true' });
   for (const [start, , end] of mills) {
@@ -326,8 +363,13 @@ function renderMachineMoveMarkers(lastMove: LastMove, board: readonly Cell[]): S
   return markerGroup;
 }
 
-function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): SVGSVGElement {
+function renderBoardSvg(
+  view: ViewState,
+  onNodeSelect: (node: NodeId) => void,
+  transition: MoveTransition | null,
+): SVGSVGElement {
   const { game, selectedNode, legalDestinations, capturableNodes } = view;
+  const reducedMotion = prefersReducedMotion();
   const svg = svgEl('svg', {
     viewBox: '0 0 600 600',
     class: 'board-svg',
@@ -369,6 +411,7 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
   const legalSet = new Set<NodeId>(legalDestinations);
   const captureSet = new Set<NodeId>(capturableNodes);
   const millNodeSet = new Set<NodeId>(formedMills.flat());
+  let destStoneVisual: SVGGElement | null = null;
 
   for (const node of ALL_NODES) {
     const pt = NODE_COORDS[node]!;
@@ -492,22 +535,16 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
 
     // Piece stone
     if (cell !== null) {
-      group.appendChild(
-        svgEl('circle', {
-          cx: pt.x,
-          cy: pt.y,
-          r: 20,
-          class: cell === 'human' ? 'stone-human' : 'stone-machine',
-        }),
-      );
-      group.appendChild(
-        svgEl('circle', {
-          cx: pt.x - 6,
-          cy: pt.y - 6,
-          r: 5,
-          class: 'stone-shine',
-        }),
-      );
+      const isPlaced = !reducedMotion && transition?.kind === 'place' && transition.to === node;
+      const stoneVisual = createStoneVisual(pt, cell, isPlaced ? 'stone-visual--placed' : '');
+      if (
+        !reducedMotion &&
+        (transition?.kind === 'slide' || transition?.kind === 'fly') &&
+        transition.to === node
+      ) {
+        destStoneVisual = stoneVisual;
+      }
+      group.appendChild(stoneVisual);
     }
 
     // Generous invisible hit area for touch & mouse
@@ -533,15 +570,108 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
     svg.appendChild(group);
   }
 
+  // 5. Top-level animation layer for transient moving/captured stones (above nodes, preserves Tab order)
+  if (!reducedMotion && transition !== null) {
+    if (transition.kind === 'capture') {
+      const animationLayer = svgEl('g', { class: 'animation-layer', 'aria-hidden': 'true' });
+      const capPt = NODE_COORDS[transition.node]!;
+      const ghost = svgEl('g', { class: 'capture-ghost' });
+      ghost.appendChild(createStoneVisual(capPt, transition.player));
+      ghost.addEventListener('animationend', () => ghost.remove(), { once: true });
+      animationLayer.appendChild(ghost);
+      svg.appendChild(animationLayer);
+    } else if (
+      (transition.kind === 'slide' || transition.kind === 'fly') &&
+      destStoneVisual !== null
+    ) {
+      const fromPt = NODE_COORDS[transition.from]!;
+      const toPt = NODE_COORDS[transition.to]!;
+      const ghost = svgEl('g', {
+        class:
+          transition.kind === 'fly'
+            ? 'moving-stone-ghost moving-stone-ghost--flying'
+            : 'moving-stone-ghost',
+      });
+      if (typeof ghost.animate === 'function') {
+        const animationLayer = svgEl('g', { class: 'animation-layer', 'aria-hidden': 'true' });
+        ghost.appendChild(createStoneVisual(toPt, transition.player));
+        animationLayer.appendChild(ghost);
+        svg.appendChild(animationLayer);
+
+        const targetStone = destStoneVisual;
+        targetStone.classList.add('stone-visual--animating');
+
+        const dx = fromPt.x - toPt.x;
+        const dy = fromPt.y - toPt.y;
+        const keyframes: Keyframe[] =
+          transition.kind === 'fly'
+            ? [
+                { transform: `translate(${dx}px, ${dy}px) scale(1)` },
+                { transform: `translate(${dx * 0.5}px, ${dy * 0.5}px) scale(1.18)`, offset: 0.45 },
+                { transform: 'translate(0px, 0px) scale(1)' },
+              ]
+            : [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }];
+        const options: KeyframeAnimationOptions =
+          transition.kind === 'fly'
+            ? { duration: 320, easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)', fill: 'forwards' }
+            : { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' };
+
+        const anim = ghost.animate(keyframes, options);
+        const finish = (): void => {
+          ghost.remove();
+          targetStone.classList.remove('stone-visual--animating');
+        };
+        anim.onfinish = finish;
+        anim.oncancel = finish;
+      }
+    }
+  }
+
   return svg;
 }
 
 interface ArenaSnapshot {
   readonly game: GameState;
+  readonly historyLength: number;
   readonly selectedNode: NodeId | null;
   readonly legalDestinations: readonly NodeId[];
   readonly capturableNodes: readonly NodeId[];
   readonly isMachineThinking: boolean;
+}
+
+function detectMoveTransition(prev: ArenaSnapshot | null, view: ViewState): MoveTransition | null {
+  if (prev === null || prev.game === view.game || view.game.lastMove === null) {
+    return null;
+  }
+
+  const last = view.game.lastMove;
+  const nextLen = view.history.length;
+
+  if (
+    prev.game.pendingCapture &&
+    !view.game.pendingCapture &&
+    nextLen === prev.historyLength &&
+    last.captured !== null
+  ) {
+    const capturedOwner = prev.game.board[last.captured] ?? null;
+    if (capturedOwner !== null) {
+      return { kind: 'capture', node: last.captured, player: capturedOwner };
+    }
+  }
+
+  if (nextLen === prev.historyLength + 1 && last.captured === null) {
+    if (last.action === 'place') {
+      return { kind: 'place', to: last.to, player: last.player };
+    }
+    if (last.action === 'move' && last.from !== null) {
+      return { kind: 'slide', from: last.from, to: last.to, player: last.player };
+    }
+    if (last.action === 'fly' && last.from !== null) {
+      return { kind: 'fly', from: last.from, to: last.to, player: last.player };
+    }
+  }
+
+  return null;
 }
 
 interface AppShell {
@@ -857,15 +987,19 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   }
 
   if (!isSameArena(shell.lastArena, view)) {
+    const transition = detectMoveTransition(shell.lastArena, view);
     const humanPanel = renderPlayerPanel(view, 'human');
     const boardCard = document.createElement('div');
     boardCard.className = 'board-card';
-    boardCard.appendChild(renderBoardSvg(view, (node) => shell.callbacks.onNodeSelect(node)));
+    boardCard.appendChild(
+      renderBoardSvg(view, (node) => shell.callbacks.onNodeSelect(node), transition),
+    );
     const machinePanel = renderPlayerPanel(view, 'machine');
 
     shell.arena.replaceChildren(humanPanel, boardCard, machinePanel);
     shell.lastArena = {
       game: view.game,
+      historyLength: view.history.length,
       selectedNode: view.selectedNode,
       legalDestinations: view.legalDestinations,
       capturableNodes: view.capturableNodes,

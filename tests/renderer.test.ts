@@ -820,4 +820,274 @@ describe('renderer (DOM)', () => {
     expect(root.querySelectorAll('.mill-highlight-line')).toHaveLength(0);
     expect(root.querySelectorAll('.mill-stone-halo')).toHaveLength(0);
   });
+
+  it('animates forward place, slide, fly, and capture moves without inline styles or spurious replays', () => {
+    const callbacks = makeCallbacks();
+    const animateCalls: {
+      readonly el: Element;
+      readonly keyframes: Keyframe[];
+      readonly options: KeyframeAnimationOptions;
+      readonly mockAnim: { onfinish: (() => void) | null; oncancel: (() => void) | null };
+    }[] = [];
+
+    const originalAnimate = SVGElement.prototype.animate;
+    Object.defineProperty(SVGElement.prototype, 'animate', {
+      configurable: true,
+      writable: true,
+      value: function mockAnimate(
+        this: Element,
+        keyframes: Keyframe[],
+        options: KeyframeAnimationOptions,
+      ) {
+        const mockAnim = {
+          onfinish: null as (() => void) | null,
+          oncancel: null as (() => void) | null,
+        };
+        animateCalls.push({ el: this, keyframes, options, mockAnim });
+        return mockAnim;
+      },
+    });
+
+    try {
+      // 1. Initial render: no animation
+      const s0 = createInitialState();
+      renderApp(root, makeView({ game: s0, history: [] }), callbacks);
+      expect(root.querySelector('.stone-visual--placed')).toBeNull();
+      expect(root.querySelector('.capture-ghost')).toBeNull();
+      expect(animateCalls).toHaveLength(0);
+
+      // 2. Forward placement: adds .stone-visual--placed on placed node, no inline style
+      const board1 = [...s0.board];
+      board1[0] = 'human';
+      const s1: GameState = {
+        ...s0,
+        board: board1,
+        currentPlayer: 'machine',
+        unplaced: { human: 8, machine: 9 },
+        lastMove: { player: 'human', action: 'place', from: null, to: 0, captured: null },
+      };
+      const hist1 = [
+        {
+          ply: 1,
+          player: 'human' as const,
+          action: 'place' as const,
+          from: null,
+          to: 0,
+          captured: null,
+          notation: 'a7',
+        },
+      ];
+      renderApp(root, makeView({ game: s1, history: hist1 }), callbacks);
+      expect(root.querySelector('[data-node="0"] .stone-visual--placed')).not.toBeNull();
+      expect(root.querySelector('[style]')).toBeNull();
+
+      // 3. Re-render on same game (e.g. isMachineThinking toggle) does NOT replay placement
+      renderApp(root, makeView({ game: s1, history: hist1, isMachineThinking: true }), callbacks);
+      expect(root.querySelector('.stone-visual--placed')).toBeNull();
+
+      // 4. Undo (history shrinks) does NOT animate
+      renderApp(root, makeView({ game: s0, history: [] }), callbacks);
+      expect(root.querySelector('.stone-visual--placed')).toBeNull();
+      expect(animateCalls).toHaveLength(0);
+
+      // 5. Forward slide move triggers WAAPI slide (~220ms) and hides destination stone until finish
+      const slideBeforeBoard = Array.from(
+        { length: 24 },
+        () => null,
+      ) as GameState['board'][number][];
+      slideBeforeBoard[0] = 'human';
+      slideBeforeBoard[2] = 'human';
+      slideBeforeBoard[4] = 'human';
+      slideBeforeBoard[6] = 'human';
+      slideBeforeBoard[8] = 'machine';
+      slideBeforeBoard[10] = 'machine';
+      slideBeforeBoard[12] = 'machine';
+      slideBeforeBoard[14] = 'machine';
+      const slideBefore: GameState = {
+        ...s0,
+        board: slideBeforeBoard,
+        phase: 'moving',
+        unplaced: { human: 0, machine: 0 },
+      };
+      renderApp(root, makeView({ game: slideBefore, history: hist1 }), callbacks);
+      animateCalls.length = 0;
+
+      const slideAfterBoard = [...slideBeforeBoard];
+      slideAfterBoard[0] = null;
+      slideAfterBoard[1] = 'human';
+      const slideAfter: GameState = {
+        ...slideBefore,
+        board: slideAfterBoard,
+        currentPlayer: 'machine',
+        lastMove: { player: 'human', action: 'move', from: 0, to: 1, captured: null },
+      };
+      const hist2 = [
+        ...hist1,
+        {
+          ply: 2,
+          player: 'human' as const,
+          action: 'move' as const,
+          from: 0,
+          to: 1,
+          captured: null,
+          notation: 'a7–d7',
+        },
+      ];
+      renderApp(root, makeView({ game: slideAfter, history: hist2 }), callbacks);
+
+      expect(animateCalls).toHaveLength(1);
+      expect(animateCalls[0]?.options.duration).toBe(220);
+      expect(animateCalls[0]?.el.classList.contains('moving-stone-ghost')).toBe(true);
+      expect(animateCalls[0]?.el.classList.contains('moving-stone-ghost--flying')).toBe(false);
+      expect(root.querySelector('[data-node="1"] .stone-visual--animating')).not.toBeNull();
+      expect(root.querySelector('[style]')).toBeNull();
+
+      // Finishing animation reveals destination stone and removes ghost
+      animateCalls[0]?.mockAnim.onfinish?.();
+      expect(root.querySelector('.moving-stone-ghost')).toBeNull();
+      expect(root.querySelector('[data-node="1"] .stone-visual--animating')).toBeNull();
+
+      // 6. Forward fly move triggers distinct lift-and-glide WAAPI (~320ms, scale keyframe, flying class)
+      const flyAfterBoard = [...slideAfterBoard];
+      flyAfterBoard[8] = null;
+      flyAfterBoard[20] = 'machine';
+      const flyAfter: GameState = {
+        ...slideAfter,
+        board: flyAfterBoard,
+        currentPlayer: 'human',
+        pendingCapture: true,
+        lastMove: { player: 'machine', action: 'fly', from: 8, to: 20, captured: null },
+      };
+      const hist3 = [
+        ...hist2,
+        {
+          ply: 3,
+          player: 'machine' as const,
+          action: 'fly' as const,
+          from: 8,
+          to: 20,
+          captured: null,
+          notation: 'b6–e3',
+        },
+      ];
+      renderApp(root, makeView({ game: flyAfter, history: hist3 }), callbacks);
+
+      expect(animateCalls).toHaveLength(2);
+      expect(animateCalls[1]?.options.duration).toBe(320);
+      expect(animateCalls[1]?.keyframes).toHaveLength(3);
+      expect(String(animateCalls[1]?.keyframes[1]?.transform)).toContain('scale(');
+      expect(animateCalls[1]?.el.classList.contains('moving-stone-ghost--flying')).toBe(true);
+      animateCalls[1]?.mockAnim.onfinish?.();
+
+      // 7. Forward capture renders a transient capture ghost at the removed intersection
+      const captureAfterBoard = [...flyAfterBoard];
+      captureAfterBoard[2] = null;
+      const captureAfter: GameState = {
+        ...flyAfter,
+        board: captureAfterBoard,
+        currentPlayer: 'human',
+        pendingCapture: false,
+        captured: { human: 0, machine: 1 },
+        lastMove: { player: 'machine', action: 'fly', from: 8, to: 20, captured: 2 },
+      };
+      renderApp(root, makeView({ game: captureAfter, history: hist3 }), callbacks);
+      const captureGhost = root.querySelector('.capture-ghost');
+      expect(captureGhost).not.toBeNull();
+      expect(captureGhost?.querySelector('.stone-human')).not.toBeNull();
+      captureGhost?.dispatchEvent(new Event('animationend'));
+      expect(root.querySelector('.capture-ghost')).toBeNull();
+    } finally {
+      Object.defineProperty(SVGElement.prototype, 'animate', {
+        configurable: true,
+        writable: true,
+        value: originalAnimate,
+      });
+    }
+  });
+
+  it('skips piece motion animations under prefers-reduced-motion while keeping mill highlights visible', () => {
+    const callbacks = makeCallbacks();
+    const originalMatchMedia = window.matchMedia;
+    const animateSpy = vi.fn();
+    const originalAnimate = SVGElement.prototype.animate;
+
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+    Object.defineProperty(SVGElement.prototype, 'animate', {
+      configurable: true,
+      writable: true,
+      value: animateSpy,
+    });
+
+    try {
+      const beforeBoard = Array.from({ length: 24 }, () => null) as GameState['board'][number][];
+      beforeBoard[0] = 'human';
+      beforeBoard[1] = 'human';
+      beforeBoard[3] = 'human';
+      beforeBoard[8] = 'machine';
+      const beforeGame: GameState = {
+        ...createInitialState(),
+        board: beforeBoard,
+        phase: 'moving',
+        unplaced: { human: 0, machine: 0 },
+      };
+      renderApp(root, makeView({ game: beforeGame, history: [] }), callbacks);
+
+      const afterBoard = [...beforeBoard];
+      afterBoard[3] = null;
+      afterBoard[2] = 'human';
+      const afterGame: GameState = {
+        ...beforeGame,
+        board: afterBoard,
+        pendingCapture: true,
+        lastMove: { player: 'human', action: 'move', from: 3, to: 2, captured: null },
+      };
+      const hist1 = [
+        {
+          ply: 1,
+          player: 'human' as const,
+          action: 'move' as const,
+          from: 3,
+          to: 2,
+          captured: null,
+          notation: 'g4–g7',
+        },
+      ];
+      renderApp(
+        root,
+        makeView({ game: afterGame, history: hist1, capturableNodes: [8] }),
+        callbacks,
+      );
+
+      expect(animateSpy).not.toHaveBeenCalled();
+      expect(root.querySelector('.moving-stone-ghost')).toBeNull();
+      expect(root.querySelector('.stone-visual--animating')).toBeNull();
+      // Static mill highlight remains visible
+      expect(root.querySelectorAll('.mill-highlight-line')).toHaveLength(1);
+      expect(root.querySelectorAll('.mill-stone-halo')).toHaveLength(3);
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: originalMatchMedia,
+      });
+      Object.defineProperty(SVGElement.prototype, 'animate', {
+        configurable: true,
+        writable: true,
+        value: originalAnimate,
+      });
+    }
+  });
 });
