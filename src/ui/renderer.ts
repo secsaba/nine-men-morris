@@ -10,8 +10,9 @@ import type {
   Player,
   Point,
 } from '../engine/types';
+import { createTopBar, updateTopBar, type TopBarRefs } from './controls';
 import { renderHistoryPanel } from './historyPanel';
-import { isThemeId, THEMES, type ThemeId } from './theme';
+import type { ThemeId } from './theme';
 
 export interface ViewState {
   readonly game: GameState;
@@ -691,12 +692,7 @@ function detectMoveTransition(prev: ArenaSnapshot | null, view: ViewState): Move
 }
 
 interface AppShell {
-  readonly diffButtons: ReadonlyMap<Difficulty, HTMLButtonElement>;
-  readonly firstPlayerButtons: ReadonlyMap<Player, HTMLButtonElement>;
-  readonly themeSelect: HTMLSelectElement;
-  readonly muteButton: HTMLButtonElement;
-  readonly muteLabel: HTMLSpanElement;
-  readonly undoButton: HTMLButtonElement;
+  readonly topBar: TopBarRefs;
   readonly statusDot: HTMLSpanElement;
   readonly statusLabel: HTMLSpanElement;
   readonly statusHint: HTMLSpanElement;
@@ -792,139 +788,17 @@ function restoreBoardFocus(shell: AppShell, view: ViewState): void {
   }
 }
 
-function createThemeControl(onThemeChange: (theme: ThemeId) => void): {
-  readonly group: HTMLDivElement;
-  readonly select: HTMLSelectElement;
-} {
-  const group = document.createElement('div');
-  group.className = 'theme-group';
-
-  const label = document.createElement('label');
-  label.className = 'control-label';
-  label.htmlFor = 'theme-select';
-  label.textContent = 'Theme';
-
-  const select = document.createElement('select');
-  select.id = 'theme-select';
-  select.className = 'theme-select';
-  select.setAttribute('data-action', 'theme-select');
-  for (const themeOption of THEMES) {
-    const option = document.createElement('option');
-    option.value = themeOption.id;
-    option.textContent = themeOption.label;
-    select.appendChild(option);
-  }
-  select.addEventListener('change', () => {
-    if (isThemeId(select.value)) {
-      onThemeChange(select.value);
-    }
-  });
-
-  group.append(label, select);
-  return { group, select };
-}
-
-function createMuteButton(onToggleMute: () => void): {
-  readonly button: HTMLButtonElement;
-  readonly label: HTMLSpanElement;
-} {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'mute-btn';
-  button.setAttribute('data-action', 'toggle-mute');
-  button.setAttribute('aria-pressed', 'false');
-  button.setAttribute('aria-label', 'Mute sound effects');
-
-  const icon = svgEl('svg', {
-    class: 'mute-icon',
-    viewBox: '0 0 24 24',
-    width: 15,
-    height: 15,
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': 2,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  });
-  icon.appendChild(svgEl('polygon', { points: '11 5 6 9 2 9 2 15 6 15 11 19 11 5' }));
-
-  const waves = svgEl('g', { class: 'mute-icon-waves' });
-  waves.appendChild(svgEl('path', { d: 'M15.5 8.5a5 5 0 0 1 0 7' }));
-  waves.appendChild(svgEl('path', { d: 'M18.8 5.2a9 9 0 0 1 0 13.6' }));
-  icon.appendChild(waves);
-
-  const slash = svgEl('g', { class: 'mute-icon-slash' });
-  slash.appendChild(svgEl('line', { x1: 22, y1: 9, x2: 16, y2: 15 }));
-  slash.appendChild(svgEl('line', { x1: 16, y1: 9, x2: 22, y2: 15 }));
-  icon.appendChild(slash);
-
-  const label = document.createElement('span');
-  label.className = 'mute-label';
-  label.textContent = 'Sound';
-
-  button.append(icon, label);
-  button.addEventListener('click', () => onToggleMute());
-  return { button, label };
-}
-
 function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   root.replaceChildren();
-
-  const topBar = document.createElement('header');
-  topBar.className = 'top-bar';
-
-  const titleGroup = document.createElement('div');
-  titleGroup.className = 'title-group';
-  const title = document.createElement('h1');
-  title.className = 'game-title';
-  title.textContent = "Nine Men's Morris";
-  const subtitle = document.createElement('p');
-  subtitle.className = 'game-subtitle';
-  subtitle.textContent = "Form mills of three to capture your opponent's stones";
-  titleGroup.append(title, subtitle);
-
-  const controls = document.createElement('div');
-  controls.className = 'controls-group';
-
-  const diffGroup = document.createElement('div');
-  diffGroup.className = 'difficulty-group';
-  diffGroup.setAttribute('role', 'group');
-  diffGroup.setAttribute('aria-label', 'Machine difficulty');
-
-  const diffButtons = new Map<Difficulty, HTMLButtonElement>();
-  const firstPlayerButtons = new Map<Player, HTMLButtonElement>();
-  const levels: readonly { readonly id: Difficulty; readonly label: string }[] = [
-    { id: 'easy', label: 'Easy' },
-    { id: 'medium', label: 'Medium' },
-    { id: 'hard', label: 'Hard' },
-  ];
-
-  const { group: themeGroup, select: themeSelect } = createThemeControl((theme) =>
-    shell.callbacks.onThemeChange(theme),
-  );
-
-  const { button: muteButton, label: muteLabel } = createMuteButton(() =>
-    shell.callbacks.onToggleMute(),
-  );
-
-  const undoButton = document.createElement('button');
-  undoButton.type = 'button';
-  undoButton.className = 'undo-btn';
-  undoButton.textContent = 'Undo';
-  undoButton.setAttribute('data-action', 'undo');
 
   const historyPanel = document.createElement('section');
   historyPanel.className = 'history-panel';
   historyPanel.setAttribute('aria-label', 'Move history');
 
+  const topBar = createTopBar(() => shell.callbacks);
+
   const shell: AppShell = {
-    diffButtons,
-    firstPlayerButtons,
-    themeSelect,
-    muteButton,
-    muteLabel,
-    undoButton,
+    topBar,
     statusDot: document.createElement('span'),
     statusLabel: document.createElement('span'),
     statusHint: document.createElement('span'),
@@ -936,56 +810,6 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     callbacks,
     pendingNodeFocus: null,
   };
-
-  undoButton.addEventListener('click', () => shell.callbacks.onUndo());
-
-  for (const level of levels) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'diff-btn';
-    btn.textContent = level.label;
-    btn.setAttribute('data-difficulty', level.id);
-    btn.addEventListener('click', () => shell.callbacks.onDifficultyChange(level.id));
-    diffButtons.set(level.id, btn);
-    diffGroup.appendChild(btn);
-  }
-
-  const firstPlayerGroup = document.createElement('div');
-  firstPlayerGroup.className = 'first-player-group';
-  firstPlayerGroup.setAttribute('role', 'group');
-  firstPlayerGroup.setAttribute('aria-label', 'First player');
-
-  const firstLabel = document.createElement('span');
-  firstLabel.className = 'control-label';
-  firstLabel.textContent = 'First';
-  firstLabel.setAttribute('aria-hidden', 'true');
-  firstPlayerGroup.appendChild(firstLabel);
-
-  const firstOptions: readonly { readonly id: Player; readonly label: string }[] = [
-    { id: 'human', label: 'You' },
-    { id: 'machine', label: 'Machine' },
-  ];
-
-  for (const option of firstOptions) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'first-player-btn';
-    btn.textContent = option.label;
-    btn.setAttribute('data-first-player', option.id);
-    btn.addEventListener('click', () => shell.callbacks.onFirstPlayerChange(option.id));
-    firstPlayerButtons.set(option.id, btn);
-    firstPlayerGroup.appendChild(btn);
-  }
-
-  const newGameBtn = document.createElement('button');
-  newGameBtn.type = 'button';
-  newGameBtn.className = 'new-game-btn';
-  newGameBtn.textContent = 'New Game';
-  newGameBtn.setAttribute('data-action', 'new-game');
-  newGameBtn.addEventListener('click', () => shell.callbacks.onNewGame());
-
-  controls.append(diffGroup, firstPlayerGroup, themeGroup, muteButton, undoButton, newGameBtn);
-  topBar.append(titleGroup, controls);
 
   // Persistent aria-live status banner
   const banner = document.createElement('div');
@@ -1013,7 +837,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     createLegendItem('legend-swatch--capture', 'Capturable / taken'),
   );
 
-  root.append(topBar, banner, shell.arena, historyPanel, legend);
+  root.append(topBar.element, banner, shell.arena, historyPanel, legend);
   root.addEventListener('focusin', (event) => {
     if (isOutsideArenaElement(event.target, shell.arena)) {
       shell.pendingNodeFocus = null;
@@ -1027,21 +851,7 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   const shell = SHELL_CACHE.get(root) ?? mountShell(root, callbacks);
   shell.callbacks = callbacks;
 
-  // Update difficulty and first-player pressed state in place
-  for (const [id, btn] of shell.diffButtons) {
-    btn.setAttribute('aria-pressed', String(view.difficulty === id));
-  }
-  for (const [id, btn] of shell.firstPlayerButtons) {
-    btn.setAttribute('aria-pressed', String(view.firstPlayer === id));
-  }
-  shell.themeSelect.value = view.theme;
-  shell.muteButton.setAttribute('aria-pressed', String(view.isMuted));
-  shell.muteButton.setAttribute(
-    'aria-label',
-    view.isMuted ? 'Unmute sound effects' : 'Mute sound effects',
-  );
-  shell.muteLabel.textContent = view.isMuted ? 'Muted' : 'Sound';
-  shell.undoButton.disabled = !view.canUndo;
+  updateTopBar(shell.topBar, view);
 
   // Update persistent aria-live status banner in place
   const status = getStatusText(view);

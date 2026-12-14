@@ -120,7 +120,8 @@ nine-men-morris/
 │   │   ├── notation.ts        # Pure algebraic move notation formatter (a1–g7)
 │   │   └── ai.ts              # Easy / Medium / Hard AI (minimax + alpha-beta pruning)
 │   └── ui/
-│       ├── renderer.ts        # SVG board renderer, piece trays, move/legal highlights, mute toggle, history panel
+│       ├── renderer.ts        # SVG board renderer, piece trays, move/legal highlights, animations
+│       ├── controls.ts        # Header top-bar controls (difficulty, first player, theme, mute, undo, new game)
 │       ├── historyPanel.ts    # Scrollable algebraic move history panel
 │       ├── sound.ts           # Web Audio synthesizer (8 cues), lazy AudioContext unlock & mute persistence
 │       ├── theme.ts           # Theme catalog (Warm Stone, Dark, Classic Wood, Slate), persistence & OS fallback

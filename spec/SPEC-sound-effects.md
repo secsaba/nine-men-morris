@@ -57,7 +57,7 @@ See [`SPEC.md`](../SPEC.md) (_Core User Experience & Functional Requirements →
    - Add `isMuted: boolean` to `ViewState` and `onToggleMute: () => void` to `RendererCallbacks`.
    - Render a compact, keyboard-accessible mute toggle button in `.controls` (alongside Undo and New Game):
      - `type="button"`, `data-action="toggle-mute"`, `aria-pressed={String(view.isMuted)}`.
-     - Descriptive `aria-label` (`"Mute sound effects"` when unmuted; `"Unmute sound effects"` when muted).
+     - Stable accessible `aria-label="Mute sound effects"` paired with `aria-pressed` (per WAI-ARIA APG toggle-button guidance).
      - Crisp inline SVG speaker icon (`aria-hidden="true"`) paired with concise visible state text (`Sound` when on, `Muted` when muted), styled with existing theme custom properties across all 4 themes (`warm-stone`, `dark`, `classic-wood`, `slate`) with WCAG AA contrast and visible focus ring.
    - Toggling mute updates the button in place without re-rendering the board arena or disrupting board keyboard focus.
 
@@ -67,7 +67,7 @@ See [`SPEC.md`](../SPEC.md) (_Core User Experience & Functional Requirements →
 2. First-time visitors default to sound **On** (`isMuted === false`); toggling mute persists to `localStorage` (`nine-men-morris:sound-muted`) and restores on reload; missing or throwing `localStorage` / `AudioContext` degrades cleanly without throwing.
 3. `AudioContext` is initialized lazily and never throws or emits unhandled promise rejections when `ctx.state === 'suspended'` or when the Machine moves before any user gesture.
 4. `GameController` plays the exact expected sound sequence for Human and Machine placements, slides, flies, mills (move + delayed mill chime), captures, and win/loss/draw outcomes, and plays **no** sounds on piece select/deselect, invalid clicks, Undo, New Game, or settings changes.
-5. The header mute toggle button renders with `data-action="toggle-mute"`, accurate `aria-pressed` and `aria-label`, works via mouse and keyboard (`Enter`/`Space`), reflects all 4 themes with WCAG AA contrast, and updates in place without re-rendering the board arena.
+5. The header mute toggle button renders with `data-action="toggle-mute"`, accurate `aria-pressed`, stable `aria-label="Mute sound effects"`, works via mouse and keyboard (`Enter`/`Space`), reflects all 4 themes with WCAG AA contrast, and updates in place without re-rendering the board arena.
 6. **Architecture, CSP & Quality Non-Regression**:
    - `src/engine/` remains untouched, 100% pure/DOM-free, and ≥ 90% line/branch covered.
    - Zero inline `style=` attributes or inline `<script>` tags; `vite.config.ts` production `<meta>` CSP is unchanged.

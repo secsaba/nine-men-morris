@@ -1446,7 +1446,7 @@ describe('renderer (DOM)', () => {
     // Re-render with isMuted: true on the same game -> updates button in place, does NOT rebuild .arena
     renderApp(root, makeView({ game, isMuted: true }), callbacks);
     expect(muteBtn?.getAttribute('aria-pressed')).toBe('true');
-    expect(muteBtn?.getAttribute('aria-label')).toBe('Unmute sound effects');
+    expect(muteBtn?.getAttribute('aria-label')).toBe('Mute sound effects');
     expect(muteBtn?.textContent).toContain('Muted');
     expect(root.querySelector('.board-svg')).toBe(initialBoardSvg);
     expect(root.querySelector('[style]')).toBeNull();
