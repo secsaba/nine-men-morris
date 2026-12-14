@@ -7,6 +7,7 @@ import {
   getAllLegalMoves,
   getCapturableNodes,
   getLegalDestinations,
+  getMillsAtNode,
   isInMill,
 } from '../src/engine/rules';
 import type { Cell, GameState, Player } from '../src/engine/types';
@@ -569,5 +570,38 @@ describe('Movement phase, flying, win and draw detection', () => {
     expect(state.currentPlayer).toBe('machine');
     expect(state.startingPlayer).toBe('machine');
     expect(state.unplaced).toEqual({ human: 0, machine: 0 });
+  });
+
+  it('returns completed mill tuples from getMillsAtNode for single, double, and non-mill nodes', () => {
+    const singleMillBoard = makeBoard({
+      0: 'human',
+      1: 'human',
+      2: 'human',
+      8: 'machine',
+    });
+
+    expect(getMillsAtNode(singleMillBoard, 2, 'human')).toEqual([[0, 1, 2]]);
+    expect(getMillsAtNode(singleMillBoard, 1, 'human')).toEqual([[0, 1, 2]]);
+    // Wrong player, empty node, non-mill node, and invalid node indices
+    expect(getMillsAtNode(singleMillBoard, 2, 'machine')).toEqual([]);
+    expect(getMillsAtNode(singleMillBoard, 3, 'human')).toEqual([]);
+    expect(getMillsAtNode(singleMillBoard, 8, 'machine')).toEqual([]);
+    expect(getMillsAtNode(singleMillBoard, -1, 'human')).toEqual([]);
+    expect(getMillsAtNode(singleMillBoard, 24, 'human')).toEqual([]);
+
+    // Double mill at corner node 2: [0, 1, 2] and [2, 3, 4]
+    const doubleMillBoard = makeBoard({
+      0: 'human',
+      1: 'human',
+      2: 'human',
+      3: 'human',
+      4: 'human',
+    });
+    expect(getMillsAtNode(doubleMillBoard, 2, 'human')).toEqual([
+      [0, 1, 2],
+      [2, 3, 4],
+    ]);
+    // Board remains unmodified
+    expect(doubleMillBoard[2]).toBe('human');
   });
 });

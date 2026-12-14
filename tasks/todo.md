@@ -8,13 +8,13 @@ Plan: `tasks/plan.md`
 **Description:** Export `getMillsAtNode(board: readonly Cell[], node: NodeId, player: Player): readonly Mill[]` in `src/engine/rules.ts` returning all completed `Mill` tuples containing `node` occupied by `player`, and delegate `isInMill()` to it. Add unit tests in `tests/rules.test.ts` covering single mills, double mills, non-mill nodes, empty/opponent-occupied nodes, and invalid node indices.
 
 **Acceptance criteria:**
-- [ ] `getMillsAtNode` returns `[]` for invalid nodes, empty nodes, opponent nodes, and non-mill nodes
-- [ ] `getMillsAtNode` returns 1 `Mill` for a single mill and 2 `Mill` tuples for a double mill, without mutating `board`
-- [ ] `isInMill` preserves identical behavior and `src/engine/` stays ≥ 90% line/branch coverage
+- [x] `getMillsAtNode` returns `[]` for invalid nodes, empty nodes, opponent nodes, and non-mill nodes
+- [x] `getMillsAtNode` returns 1 `Mill` for a single mill and 2 `Mill` tuples for a double mill, without mutating `board`
+- [x] `isInMill` preserves identical behavior and `src/engine/` stays ≥ 90% line/branch coverage
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/rules.test.ts`
-- [ ] Typecheck passes: `npm run typecheck`
+- [x] Tests pass: `npx vitest run tests/rules.test.ts`
+- [x] Typecheck passes: `npm run typecheck`
 
 **Dependencies:** None
 

@@ -35,7 +35,7 @@ src/engine/rules.ts (getMillsAtNode)
 ## Task List
 
 ### Phase 1: Engine Mill Lookup & Mill Highlights
-- [ ] Task 1: Add pure `getMillsAtNode` helper in `src/engine/rules.ts` and unit tests in `tests/rules.test.ts`
+- [x] Task 1: Add pure `getMillsAtNode` helper in `src/engine/rules.ts` and unit tests in `tests/rules.test.ts`
 - [ ] Task 2: Render newly formed mill highlights, add 4-theme mill tokens + legend item, and add DOM tests
 
 ### Checkpoint: Mill Highlights Verified

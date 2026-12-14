@@ -7,6 +7,7 @@ import {
   MILLS_BY_NODE,
   MIN_PIECES_TO_CONTINUE,
   PIECES_PER_PLAYER,
+  type Mill,
 } from './board';
 import type { Cell, GameState, LastMove, Move, NodeId, Phase, Player } from './types';
 
@@ -44,14 +45,22 @@ export function createInitialState(startingPlayer: Player = 'human'): GameState 
   };
 }
 
-export function isInMill(board: readonly Cell[], node: NodeId, player: Player): boolean {
+export function getMillsAtNode(
+  board: readonly Cell[],
+  node: NodeId,
+  player: Player,
+): readonly Mill[] {
   if (!isValidNode(node) || board[node] !== player) {
-    return false;
+    return [];
   }
   const mills = MILLS_BY_NODE[node] ?? [];
-  return mills.some(
+  return mills.filter(
     ([a, b, c]) => board[a] === player && board[b] === player && board[c] === player,
   );
+}
+
+export function isInMill(board: readonly Cell[], node: NodeId, player: Player): boolean {
+  return getMillsAtNode(board, node, player).length > 0;
 }
 
 export function canPlayerFly(state: GameState, player: Player): boolean {
