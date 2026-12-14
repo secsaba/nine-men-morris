@@ -38,6 +38,7 @@
   --radius-pill: 999px;
 }
 
+/* Keep dark token values in sync with the @media (prefers-color-scheme: dark) fallback below */
 [data-theme='dark'] {
   color-scheme: dark;
 
@@ -72,6 +73,7 @@
   --shadow-stone-machine: rgba(0, 0, 0, 0.65);
 }
 
+/* CSP-safe pre-bootstrap fallback for OS dark mode — keep in sync with [data-theme='dark'] above */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;

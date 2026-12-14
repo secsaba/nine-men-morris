@@ -91,6 +91,24 @@ describe('theme utilities', () => {
     expect(() => saveTheme('slate')).not.toThrow();
   });
 
+  it('falls back to warm-stone when window.matchMedia throws or is unavailable', () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(() => {
+        throw new Error('matchMedia unavailable');
+      }),
+    });
+    expect(resolveInitialTheme()).toBe('warm-stone');
+
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    });
+    expect(resolveInitialTheme()).toBe('warm-stone');
+  });
+
   it('persists a selected theme to localStorage via saveTheme', () => {
     saveTheme('slate');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('slate');

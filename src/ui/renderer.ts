@@ -489,6 +489,14 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
   return svg;
 }
 
+interface ArenaSnapshot {
+  readonly game: GameState;
+  readonly selectedNode: NodeId | null;
+  readonly legalDestinations: readonly NodeId[];
+  readonly capturableNodes: readonly NodeId[];
+  readonly isMachineThinking: boolean;
+}
+
 interface AppShell {
   readonly diffButtons: ReadonlyMap<Difficulty, HTMLButtonElement>;
   readonly firstPlayerButtons: ReadonlyMap<Player, HTMLButtonElement>;
@@ -499,10 +507,34 @@ interface AppShell {
   readonly statusHint: HTMLSpanElement;
   readonly arena: HTMLDivElement;
   readonly historyPanel: HTMLElement;
+  lastArena: ArenaSnapshot | null;
   lastHistory: readonly HistoryEntry[] | null;
   lastStartingPlayer: Player | null;
   callbacks: RendererCallbacks;
   pendingNodeFocus: string | null;
+}
+
+function sameNodeList(a: readonly NodeId[], b: readonly NodeId[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isSameArena(prev: ArenaSnapshot | null, view: ViewState): boolean {
+  return (
+    prev !== null &&
+    prev.game === view.game &&
+    prev.selectedNode === view.selectedNode &&
+    prev.isMachineThinking === view.isMachineThinking &&
+    sameNodeList(prev.legalDestinations, view.legalDestinations) &&
+    sameNodeList(prev.capturableNodes, view.capturableNodes)
+  );
 }
 
 const SHELL_CACHE = new WeakMap<HTMLElement, AppShell>();
@@ -636,6 +668,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     statusHint: document.createElement('span'),
     arena: document.createElement('div'),
     historyPanel,
+    lastArena: null,
     lastHistory: null,
     lastStartingPlayer: null,
     callbacks,
@@ -771,18 +804,27 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
     shell.pendingNodeFocus = null;
   }
 
-  const humanPanel = renderPlayerPanel(view, 'human');
-  const boardCard = document.createElement('div');
-  boardCard.className = 'board-card';
-  boardCard.appendChild(renderBoardSvg(view, (node) => shell.callbacks.onNodeSelect(node)));
-  const machinePanel = renderPlayerPanel(view, 'machine');
+  if (!isSameArena(shell.lastArena, view)) {
+    const humanPanel = renderPlayerPanel(view, 'human');
+    const boardCard = document.createElement('div');
+    boardCard.className = 'board-card';
+    boardCard.appendChild(renderBoardSvg(view, (node) => shell.callbacks.onNodeSelect(node)));
+    const machinePanel = renderPlayerPanel(view, 'machine');
 
-  shell.arena.replaceChildren(humanPanel, boardCard, machinePanel);
+    shell.arena.replaceChildren(humanPanel, boardCard, machinePanel);
+    shell.lastArena = {
+      game: view.game,
+      selectedNode: view.selectedNode,
+      legalDestinations: view.legalDestinations,
+      capturableNodes: view.capturableNodes,
+      isMachineThinking: view.isMachineThinking,
+    };
+    restoreBoardFocus(shell, view);
+  }
+
   if (shell.lastHistory !== view.history || shell.lastStartingPlayer !== view.game.startingPlayer) {
     renderHistoryPanel(shell.historyPanel, view.history, view.game.startingPlayer);
     shell.lastHistory = view.history;
     shell.lastStartingPlayer = view.game.startingPlayer;
   }
-
-  restoreBoardFocus(shell, view);
 }

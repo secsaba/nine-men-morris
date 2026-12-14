@@ -48,6 +48,8 @@ describe('renderer (DOM)', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    window.localStorage.removeItem(THEME_STORAGE_KEY);
+    document.documentElement.removeAttribute('data-theme');
   });
 
   it('renders 24 accessible SVG nodes, player trays, and difficulty controls', () => {
@@ -505,9 +507,16 @@ describe('renderer (DOM)', () => {
     select?.dispatchEvent(new Event('change'));
     expect(callbacks.onThemeChange).toHaveBeenCalledWith('dark');
 
-    // Re-rendering with the new theme must not steal focus back to the board
-    renderApp(root, makeView({ theme: 'dark' }), callbacks);
+    // Re-rendering with only a theme change must not rebuild the arena SVG or steal focus
+    const existingSvg = root.querySelector('.board-svg');
+    const sharedGame = createInitialState();
+    renderApp(root, makeView({ game: sharedGame, theme: 'classic-wood' }), callbacks);
+    const svgBeforeThemeSwitch = root.querySelector('.board-svg');
+    expect(svgBeforeThemeSwitch).not.toBe(existingSvg);
+
+    renderApp(root, makeView({ game: sharedGame, theme: 'dark' }), callbacks);
     expect(select?.value).toBe('dark');
+    expect(root.querySelector('.board-svg')).toBe(svgBeforeThemeSwitch);
     expect(document.activeElement).toBe(select);
   });
 
@@ -529,8 +538,6 @@ describe('renderer (DOM)', () => {
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
     expect(controller?.getViewState().theme).toBe('dark');
 
-    window.localStorage.removeItem(THEME_STORAGE_KEY);
-    document.documentElement.removeAttribute('data-theme');
     controller?.destroy();
   });
 });

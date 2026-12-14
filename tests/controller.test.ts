@@ -604,4 +604,43 @@ describe('GameController interactions', () => {
     expect(views.at(-1)!.theme).toBe('dark');
     controller.destroy();
   });
+
+  it('preserves selectedNode and legalDestinations when switching themes during moving phase', () => {
+    const views: ViewState[] = [];
+    const movingState: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        4: 'human',
+        8: 'human',
+        12: 'human',
+        16: 'machine',
+        17: 'machine',
+        20: 'machine',
+        21: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    const controller = new GameController({
+      initialState: movingState,
+      initialTheme: 'warm-stone',
+      onRender: (view) => views.push(view),
+    });
+
+    controller.selectNode(0);
+    const beforeSwitch = views.at(-1)!;
+    expect(beforeSwitch.selectedNode).toBe(0);
+    expect(beforeSwitch.legalDestinations.length).toBeGreaterThan(0);
+
+    controller.setTheme('classic-wood');
+    const afterSwitch = views.at(-1)!;
+    expect(afterSwitch.theme).toBe('classic-wood');
+    expect(afterSwitch.game).toBe(movingState);
+    expect(afterSwitch.selectedNode).toBe(0);
+    expect(afterSwitch.legalDestinations).toEqual(beforeSwitch.legalDestinations);
+    controller.destroy();
+  });
 });
