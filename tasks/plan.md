@@ -36,11 +36,11 @@ src/engine/rules.ts (getMillsAtNode)
 
 ### Phase 1: Engine Mill Lookup & Mill Highlights
 - [x] Task 1: Add pure `getMillsAtNode` helper in `src/engine/rules.ts` and unit tests in `tests/rules.test.ts`
-- [ ] Task 2: Render newly formed mill highlights, add 4-theme mill tokens + legend item, and add DOM tests
+- [x] Task 2: Render newly formed mill highlights, add 4-theme mill tokens + legend item, and add DOM tests
 
 ### Checkpoint: Mill Highlights Verified
-- [ ] All unit & DOM tests pass (`npm test`), typecheck and lint pass (`npm run typecheck && npm run lint`)
-- [ ] Single and double mills highlight cleanly across themes and clear on the next non-mill move
+- [x] All unit & DOM tests pass (`npm test`), typecheck and lint pass (`npm run typecheck && npm run lint`)
+- [x] Single and double mills highlight cleanly across themes and clear on the next non-mill move
 
 ### Phase 2: Piece Motion Animations & Closure
 - [ ] Task 3: Implement CSP-safe Slide, Fly, Place, and Capture animations with forward-transition detection, reduced-motion handling, and DOM tests

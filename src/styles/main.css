@@ -24,6 +24,8 @@
   --accent-capture-soft: rgba(220, 38, 38, 0.15);
   --accent-machine-move: #2563eb;
   --accent-machine-move-soft: rgba(37, 99, 235, 0.16);
+  --accent-mill: #a16207;
+  --accent-mill-glow: rgba(217, 119, 6, 0.34);
 
   --board-inset-highlight: rgba(255, 255, 255, 0.65);
   --shadow-card: 0 6px 24px rgba(33, 29, 24, 0.08);
@@ -64,6 +66,8 @@
   --accent-capture-soft: rgba(248, 113, 113, 0.22);
   --accent-machine-move: #60a5fa;
   --accent-machine-move-soft: rgba(96, 165, 250, 0.22);
+  --accent-mill: #facc15;
+  --accent-mill-glow: rgba(250, 204, 21, 0.38);
 
   --board-inset-highlight: rgba(255, 255, 255, 0.06);
   --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.42);
@@ -135,6 +139,8 @@
   --accent-capture-soft: rgba(185, 28, 28, 0.2);
   --accent-machine-move: #1d4ed8;
   --accent-machine-move-soft: rgba(29, 78, 216, 0.2);
+  --accent-mill: #78350f;
+  --accent-mill-glow: rgba(253, 224, 71, 0.55);
 
   --board-inset-highlight: rgba(255, 248, 232, 0.55);
   --shadow-card: 0 6px 24px rgba(43, 26, 13, 0.1);
@@ -169,6 +175,8 @@
   --accent-capture-soft: rgba(190, 18, 60, 0.18);
   --accent-machine-move: #1d4ed8;
   --accent-machine-move-soft: rgba(29, 78, 216, 0.18);
+  --accent-mill: #a16207;
+  --accent-mill-glow: rgba(234, 179, 8, 0.38);
 
   --board-inset-highlight: rgba(255, 255, 255, 0.7);
   --shadow-card: 0 6px 24px rgba(19, 32, 48, 0.08);
@@ -645,6 +653,30 @@ body {
   animation: pulse-ring 1.1s ease-in-out infinite;
 }
 
+/* Mill highlights */
+.mill-highlight-glow {
+  stroke: var(--accent-mill-glow);
+  stroke-width: 16;
+  stroke-linecap: round;
+  pointer-events: none;
+  animation: mill-glow-pulse 1.6s ease-in-out infinite;
+}
+
+.mill-highlight-line {
+  stroke: var(--accent-mill);
+  stroke-width: 6;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.mill-stone-halo {
+  fill: var(--accent-mill-glow);
+  stroke: var(--accent-mill);
+  stroke-width: 3.5;
+  pointer-events: none;
+  animation: mill-glow-pulse 1.6s ease-in-out infinite;
+}
+
 /* Machine last-move markers */
 .machine-move-trail {
   stroke: var(--accent-machine-move);
@@ -807,6 +839,11 @@ body {
   border: 2.5px solid var(--accent-select);
 }
 
+.legend-swatch--mill {
+  background: var(--accent-mill-glow);
+  border: 2px solid var(--accent-mill);
+}
+
 .legend-swatch--machine {
   background: var(--accent-machine-move-soft);
   border: 2px solid var(--accent-machine-move);
@@ -827,9 +864,21 @@ body {
   }
 }
 
+@keyframes mill-glow-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .highlight-legal-ring,
-  .highlight-capture-ring {
+  .highlight-capture-ring,
+  .mill-highlight-glow,
+  .mill-stone-halo {
     animation: none;
   }
 }

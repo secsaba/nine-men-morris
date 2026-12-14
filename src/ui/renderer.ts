@@ -1,5 +1,5 @@
-import { ALL_NODES, BOARD_SEGMENTS, NODE_COORDS, NODE_LABELS } from '../engine/board';
-import { canPlayerFly, countPiecesOnBoard } from '../engine/rules';
+import { ALL_NODES, BOARD_SEGMENTS, NODE_COORDS, NODE_LABELS, type Mill } from '../engine/board';
+import { canPlayerFly, countPiecesOnBoard, getMillsAtNode } from '../engine/rules';
 import type {
   Cell,
   Difficulty,
@@ -240,6 +240,33 @@ function isNodeInteractive(view: ViewState, node: NodeId): boolean {
   return game.board[node] === 'human' || legalDestinations.includes(node);
 }
 
+function renderMillHighlights(mills: readonly Mill[]): SVGGElement {
+  const group = svgEl('g', { class: 'mill-highlights', 'aria-hidden': 'true' });
+  for (const [start, , end] of mills) {
+    const p1 = NODE_COORDS[start]!;
+    const p2 = NODE_COORDS[end]!;
+    group.appendChild(
+      svgEl('line', {
+        x1: p1.x,
+        y1: p1.y,
+        x2: p2.x,
+        y2: p2.y,
+        class: 'mill-highlight-glow',
+      }),
+    );
+    group.appendChild(
+      svgEl('line', {
+        x1: p1.x,
+        y1: p1.y,
+        x2: p2.x,
+        y2: p2.y,
+        class: 'mill-highlight-line',
+      }),
+    );
+  }
+  return group;
+}
+
 function renderMachineMoveMarkers(lastMove: LastMove, board: readonly Cell[]): SVGGElement {
   const markerGroup = svgEl('g', { 'aria-hidden': 'true' });
 
@@ -325,15 +352,23 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
   }
   svg.appendChild(linesGroup);
 
-  // 2. Machine last-move trail & origin/capture markers (rendered beneath pieces)
+  // 2. Newly formed mill highlights (rendered beneath markers and pieces)
   const lastMove = game.lastMove;
+  const formedMills =
+    lastMove !== null ? getMillsAtNode(game.board, lastMove.to, lastMove.player) : [];
+  if (formedMills.length > 0) {
+    svg.appendChild(renderMillHighlights(formedMills));
+  }
+
+  // 3. Machine last-move trail & origin/capture markers (rendered beneath pieces)
   if (lastMove !== null && lastMove.player === 'machine') {
     svg.appendChild(renderMachineMoveMarkers(lastMove, game.board));
   }
 
-  // 3. Intersections & pieces
+  // 4. Intersections & pieces
   const legalSet = new Set<NodeId>(legalDestinations);
   const captureSet = new Set<NodeId>(capturableNodes);
+  const millNodeSet = new Set<NodeId>(formedMills.flat());
 
   for (const node of ALL_NODES) {
     const pt = NODE_COORDS[node]!;
@@ -403,6 +438,18 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
           cy: pt.y,
           r: 6,
           class: 'highlight-legal-core',
+        }),
+      );
+    }
+
+    // Newly formed mill stone halo
+    if (cell !== null && millNodeSet.has(node)) {
+      group.appendChild(
+        svgEl('circle', {
+          cx: pt.x,
+          cy: pt.y,
+          r: 26,
+          class: 'mill-stone-halo',
         }),
       );
     }
@@ -763,6 +810,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   legend.append(
     createLegendItem('legend-swatch--selected', 'Selected piece'),
     createLegendItem('legend-swatch--legal', 'Possible moves'),
+    createLegendItem('legend-swatch--mill', 'Formed mill'),
     createLegendItem('legend-swatch--machine', "Machine's last move"),
     createLegendItem('legend-swatch--capture', 'Capturable / taken'),
   );

@@ -31,13 +31,13 @@ Plan: `tasks/plan.md`
 **Description:** In `src/ui/renderer.ts`, compute `formedMills` from `game.lastMove` via `getMillsAtNode(game.board, lastMove.to, lastMove.player)` and render a glowing SVG mill-line group (`.mill-highlight-glow` + `.mill-highlight-line` from `mill[0]` to `mill[2]`) beneath stones plus `.mill-stone-halo` rings on participating intersections (handling single and double mills). Add a **Formed mill** legend item (`legend-swatch--mill`) in `mountShell()`. In `src/styles/main.css`, add `--accent-mill` and `--accent-mill-glow` across all 4 themes (`warm-stone`, `dark`, `classic-wood`, `slate`) and the `@media (prefers-color-scheme: dark)` fallback, plus mill highlight & reduced-motion static styles. Add DOM tests in `tests/renderer.test.ts`.
 
 **Acceptance criteria:**
-- [ ] Forming a single mill renders 1 glowing mill line pair and 3 stone halos; forming a double mill renders 2 mill line pairs and 5 stone halos; non-mill moves, Undo, and New Game clear the highlight
-- [ ] Mill highlights remain visible during `pendingCapture` and immediately after the follow-up capture until the next non-mill move, and the footer legend includes a **Formed mill** item
-- [ ] All 4 themes and the dark-mode fallback define `--accent-mill` / `--accent-mill-glow` with ≥ 3:1 contrast against `--bg-board`, and `prefers-reduced-motion: reduce` disables pulse keyframes while keeping static mill highlights visible
+- [x] Forming a single mill renders 1 glowing mill line pair and 3 stone halos; forming a double mill renders 2 mill line pairs and 5 stone halos; non-mill moves, Undo, and New Game clear the highlight
+- [x] Mill highlights remain visible during `pendingCapture` and immediately after the follow-up capture until the next non-mill move, and the footer legend includes a **Formed mill** item
+- [x] All 4 themes and the dark-mode fallback define `--accent-mill` / `--accent-mill-glow` with ≥ 3:1 contrast against `--bg-board`, and `prefers-reduced-motion: reduce` disables pulse keyframes while keeping static mill highlights visible
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/renderer.test.ts tests/rules.test.ts`
-- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [x] Tests pass: `npx vitest run tests/renderer.test.ts tests/rules.test.ts`
+- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** Task 1
 
@@ -51,9 +51,9 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: After Tasks 1–2
-- [ ] All tests pass (`npm test`)
-- [ ] Typecheck and lint pass (`npm run typecheck && npm run lint`)
-- [ ] Newly formed single and double mills render and clear accurately
+- [x] All tests pass (`npm test`)
+- [x] Typecheck and lint pass (`npm run typecheck && npm run lint`)
+- [x] Newly formed single and double mills render and clear accurately
 
 ---
 

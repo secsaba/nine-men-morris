@@ -733,4 +733,91 @@ describe('renderer (DOM)', () => {
       });
     }
   });
+
+  it('renders glowing mill highlights for single and double mills and clears on non-mill moves', () => {
+    const callbacks = makeCallbacks();
+
+    // Initial board: no mill highlights, legend includes Formed mill swatch
+    renderApp(root, makeView(), callbacks);
+    expect(root.querySelectorAll('.mill-highlight-line')).toHaveLength(0);
+    expect(root.querySelectorAll('.mill-stone-halo')).toHaveLength(0);
+    expect(root.querySelector('.legend-swatch--mill')).not.toBeNull();
+    expect(root.querySelector('.legend')?.textContent).toContain('Formed mill');
+
+    // Single mill formed at [0, 1, 2] during pendingCapture
+    const singleMillBoard = Array.from({ length: 24 }, () => null) as GameState['board'][number][];
+    singleMillBoard[0] = 'human';
+    singleMillBoard[1] = 'human';
+    singleMillBoard[2] = 'human';
+    singleMillBoard[8] = 'machine';
+
+    const pendingMillGame: GameState = {
+      ...createInitialState(),
+      board: singleMillBoard,
+      pendingCapture: true,
+      unplaced: { human: 6, machine: 8 },
+      lastMove: { player: 'human', action: 'place', from: null, to: 2, captured: null },
+    };
+
+    renderApp(root, makeView({ game: pendingMillGame, capturableNodes: [8] }), callbacks);
+    expect(root.querySelectorAll('.mill-highlight-glow')).toHaveLength(1);
+    expect(root.querySelectorAll('.mill-highlight-line')).toHaveLength(1);
+    expect(root.querySelectorAll('.mill-stone-halo')).toHaveLength(3);
+
+    // Mill highlight persists immediately after capture resolves
+    const postCaptureBoard = [...singleMillBoard];
+    postCaptureBoard[8] = null;
+    const postCaptureGame: GameState = {
+      ...pendingMillGame,
+      board: postCaptureBoard,
+      currentPlayer: 'machine',
+      pendingCapture: false,
+      captured: { human: 1, machine: 0 },
+      lastMove: { player: 'human', action: 'place', from: null, to: 2, captured: 8 },
+    };
+
+    renderApp(root, makeView({ game: postCaptureGame }), callbacks);
+    expect(root.querySelectorAll('.mill-highlight-glow')).toHaveLength(1);
+    expect(root.querySelectorAll('.mill-highlight-line')).toHaveLength(1);
+    expect(root.querySelectorAll('.mill-stone-halo')).toHaveLength(3);
+
+    // Double mill at corner node 2 ([0, 1, 2] and [2, 3, 4]) highlights 2 lines and 5 stones
+    const doubleMillBoard = Array.from({ length: 24 }, () => null) as GameState['board'][number][];
+    doubleMillBoard[0] = 'machine';
+    doubleMillBoard[1] = 'machine';
+    doubleMillBoard[2] = 'machine';
+    doubleMillBoard[3] = 'machine';
+    doubleMillBoard[4] = 'machine';
+    doubleMillBoard[9] = 'human';
+
+    const doubleMillGame: GameState = {
+      ...createInitialState(),
+      board: doubleMillBoard,
+      currentPlayer: 'machine',
+      pendingCapture: true,
+      unplaced: { human: 8, machine: 4 },
+      lastMove: { player: 'machine', action: 'place', from: null, to: 2, captured: null },
+    };
+
+    renderApp(root, makeView({ game: doubleMillGame }), callbacks);
+    expect(root.querySelectorAll('.mill-highlight-glow')).toHaveLength(2);
+    expect(root.querySelectorAll('.mill-highlight-line')).toHaveLength(2);
+    expect(root.querySelectorAll('.mill-stone-halo')).toHaveLength(5);
+
+    // Non-mill move clears mill highlights
+    const nonMillBoard = [...doubleMillBoard];
+    nonMillBoard[10] = 'human';
+    const nonMillGame: GameState = {
+      ...doubleMillGame,
+      board: nonMillBoard,
+      currentPlayer: 'machine',
+      pendingCapture: false,
+      lastMove: { player: 'human', action: 'place', from: null, to: 10, captured: null },
+    };
+
+    renderApp(root, makeView({ game: nonMillGame }), callbacks);
+    expect(root.querySelectorAll('.mill-highlight-glow')).toHaveLength(0);
+    expect(root.querySelectorAll('.mill-highlight-line')).toHaveLength(0);
+    expect(root.querySelectorAll('.mill-stone-halo')).toHaveLength(0);
+  });
 });
