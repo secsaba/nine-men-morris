@@ -30,7 +30,7 @@ src/ui/theme.ts (ThemeId, THEMES, resolveInitialTheme, applyTheme, saveTheme)
 ## Task List
 
 ### Phase 1: Theme State, Persistence & Interactive Selector
-- [ ] Task 1: Create theme module (`src/ui/theme.ts`) and unit tests (`tests/theme.test.ts`)
+- [x] Task 1: Create theme module (`src/ui/theme.ts`) and unit tests (`tests/theme.test.ts`)
 - [ ] Task 2: Wire theme state into `GameController`, header `<select>` in `renderer.ts`, and `bootstrap()` in `main.ts` with tests
 
 ### Checkpoint: Theme State & Controls Verified

@@ -8,13 +8,13 @@ Plan: `tasks/plan.md`
 **Description:** Create `src/ui/theme.ts` defining `ThemeId` (`'warm-stone' | 'dark' | 'classic-wood' | 'slate'`), `THEMES` ordered metadata, `DEFAULT_THEME`, `THEME_STORAGE_KEY` (`'nine-men-morris:theme'`), `isThemeId()`, `resolveInitialTheme()`, `applyTheme()`, and `saveTheme()`. Guard all `localStorage` and `window.matchMedia` access safely. Add thorough unit tests in `tests/theme.test.ts`.
 
 **Acceptance criteria:**
-- [ ] `resolveInitialTheme()` returns a valid stored theme from `localStorage` when present, falls back to `'dark'` when `prefers-color-scheme: dark` matches with no saved value, and defaults to `'warm-stone'` otherwise
-- [ ] Invalid/corrupted `localStorage` values are ignored safely, and throwing `localStorage` getters/setters never crash `resolveInitialTheme()` or `saveTheme()`
-- [ ] `applyTheme(theme, target)` sets `data-theme` on `target ?? document.documentElement`
+- [x] `resolveInitialTheme()` returns a valid stored theme from `localStorage` when present, falls back to `'dark'` when `prefers-color-scheme: dark` matches with no saved value, and defaults to `'warm-stone'` otherwise
+- [x] Invalid/corrupted `localStorage` values are ignored safely, and throwing `localStorage` getters/setters never crash `resolveInitialTheme()` or `saveTheme()`
+- [x] `applyTheme(theme, target)` sets `data-theme` on `target ?? document.documentElement`
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/theme.test.ts`
-- [ ] Typecheck passes: `npm run typecheck`
+- [x] Tests pass: `npx vitest run tests/theme.test.ts`
+- [x] Typecheck passes: `npm run typecheck`
 
 **Dependencies:** None
 
