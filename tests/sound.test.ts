@@ -51,24 +51,43 @@ interface FakeAudioRig {
     stop: ReturnType<typeof vi.fn>;
   }>;
   resume: ReturnType<typeof vi.fn>;
+  close: ReturnType<typeof vi.fn>;
+  setState: (next: AudioContextState) => void;
 }
 
 function createFakeAudioContext(
-  state: AudioContextState = 'running',
-  resumeImpl: () => Promise<void> = () => Promise.resolve(),
+  initialState: AudioContextState = 'running',
+  resumeImpl?: (setState: (next: AudioContextState) => void) => Promise<void>,
 ): FakeAudioRig {
   const oscillators: FakeAudioRig['oscillators'] = [];
   const gains: FakeAudioRig['gains'] = [];
   const filters: FakeAudioRig['filters'] = [];
   const bufferSources: FakeAudioRig['bufferSources'] = [];
-  const resume = vi.fn(resumeImpl);
+  let currentState: AudioContextState = initialState;
+  const setState = (next: AudioContextState): void => {
+    currentState = next;
+  };
+  const resume = vi.fn(() => {
+    if (resumeImpl) {
+      return resumeImpl(setState);
+    }
+    currentState = 'running';
+    return Promise.resolve();
+  });
+  const close = vi.fn(() => {
+    currentState = 'closed';
+    return Promise.resolve();
+  });
 
   const ctx = {
     currentTime: 10,
-    state,
+    get state(): AudioContextState {
+      return currentState;
+    },
     sampleRate: 44100,
     destination: {} as AudioDestinationNode,
     resume,
+    close,
     createOscillator: vi.fn(() => {
       const osc = {
         type: 'sine' as OscillatorType,
@@ -116,7 +135,7 @@ function createFakeAudioContext(
     }),
   } as unknown as AudioContext;
 
-  return { ctx, oscillators, gains, filters, bufferSources, resume };
+  return { ctx, oscillators, gains, filters, bufferSources, resume, close, setState };
 }
 
 describe('sound persistence utilities', () => {
@@ -214,7 +233,7 @@ describe('createSoundPlayer', () => {
     expect(createContext).toHaveBeenCalledTimes(1);
   });
 
-  it('resumes a suspended AudioContext and swallows rejected resume promises', async () => {
+  it('drops queued cues without scheduling nodes when resume() is rejected on a suspended context', async () => {
     const rig = createFakeAudioContext('suspended', () => Promise.reject(new Error('Autoplay')));
     const player = createSoundPlayer({
       initialMuted: false,
@@ -224,8 +243,30 @@ describe('createSoundPlayer', () => {
     expect(() => player.play('place')).not.toThrow();
     expect(rig.resume).toHaveBeenCalledTimes(1);
 
-    // Flush microtasks to verify no unhandled rejection escapes
+    // Flush microtasks to verify no unhandled rejection escapes and zero sound nodes were queued
     await Promise.resolve();
+    await Promise.resolve();
+    expect(rig.oscillators).toHaveLength(0);
+    expect(rig.bufferSources).toHaveLength(0);
+  });
+
+  it('plays once suspended context resumes to running and closes context on dispose()', async () => {
+    const rig = createFakeAudioContext('suspended');
+    const player = createSoundPlayer({
+      initialMuted: false,
+      createContext: () => rig.ctx,
+    });
+
+    player.play('place');
+    // Not scheduled synchronously before resume resolves
+    expect(rig.oscillators).toHaveLength(0);
+
+    await Promise.resolve();
+    expect(rig.oscillators.length + rig.bufferSources.length).toBeGreaterThan(0);
+
+    player.dispose();
+    expect(rig.close).toHaveBeenCalledTimes(1);
+    expect(() => player.dispose()).not.toThrow();
   });
 
   it('unlocks and resumes a suspended AudioContext when unmuted', () => {
@@ -320,5 +361,6 @@ describe('createSoundPlayer', () => {
     expect(noop.isMuted()).toBe(false);
     expect(() => noop.play('win', 0.1)).not.toThrow();
     expect(() => noop.unlock()).not.toThrow();
+    expect(() => noop.dispose()).not.toThrow();
   });
 });

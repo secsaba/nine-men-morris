@@ -7,6 +7,7 @@ export interface SoundPlayer {
   isMuted(): boolean;
   setMuted(muted: boolean): void;
   unlock(): void;
+  dispose(): void;
 }
 
 export interface SoundPlayerOptions {
@@ -25,14 +26,7 @@ export function resolveInitialMuted(): boolean {
     if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
       return false;
     }
-    const stored = window.localStorage.getItem(SOUND_STORAGE_KEY);
-    if (stored === 'true') {
-      return true;
-    }
-    if (stored === 'false') {
-      return false;
-    }
-    return false;
+    return window.localStorage.getItem(SOUND_STORAGE_KEY) === 'true';
   } catch {
     return false;
   }
@@ -63,6 +57,9 @@ export function createNoopSoundPlayer(initialMuted = false): SoundPlayer {
     unlock(): void {
       // No-op
     },
+    dispose(): void {
+      // No-op
+    },
   };
 }
 
@@ -84,6 +81,7 @@ function defaultCreateAudioContext(): AudioContext | null {
 
 function scheduleTone(
   ctx: AudioContext,
+  destination: AudioNode,
   options: {
     readonly type: OscillatorType;
     readonly startTime: number;
@@ -111,13 +109,14 @@ function scheduleTone(
   gain.gain.exponentialRampToValueAtTime(0.0001, stopTime);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(destination);
   osc.start(startTime);
   osc.stop(stopTime + 0.005);
 }
 
 function scheduleNoiseBurst(
   ctx: AudioContext,
+  destination: AudioNode,
   options: {
     readonly startTime: number;
     readonly duration: number;
@@ -150,16 +149,21 @@ function scheduleNoiseBurst(
 
   source.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(destination);
   source.start(startTime);
   source.stop(startTime + duration + 0.005);
 }
 
-function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: number): void {
+function synthesizeEffect(
+  ctx: AudioContext,
+  destination: AudioNode,
+  effect: SoundEffect,
+  startTime: number,
+): void {
   switch (effect) {
     case 'place': {
       // Crisp warm stone click
-      scheduleNoiseBurst(ctx, {
+      scheduleNoiseBurst(ctx, destination, {
         startTime,
         duration: 0.028,
         filterType: 'bandpass',
@@ -167,7 +171,7 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
         q: 1.8,
         peakGain: 0.16,
       });
-      scheduleTone(ctx, {
+      scheduleTone(ctx, destination, {
         type: 'triangle',
         startTime,
         duration: 0.065,
@@ -181,7 +185,7 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
 
     case 'slide': {
       // Softer stone slide & settle click
-      scheduleNoiseBurst(ctx, {
+      scheduleNoiseBurst(ctx, destination, {
         startTime,
         duration: 0.048,
         filterType: 'bandpass',
@@ -189,7 +193,7 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
         q: 1.4,
         peakGain: 0.11,
       });
-      scheduleTone(ctx, {
+      scheduleTone(ctx, destination, {
         type: 'triangle',
         startTime: startTime + 0.015,
         duration: 0.07,
@@ -203,7 +207,7 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
 
     case 'fly': {
       // Airy lift-and-settle swoosh + soft landing tap
-      scheduleTone(ctx, {
+      scheduleTone(ctx, destination, {
         type: 'sine',
         startTime,
         duration: 0.11,
@@ -212,7 +216,7 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
         peakGain: 0.09,
         attackSec: 0.02,
       });
-      scheduleNoiseBurst(ctx, {
+      scheduleNoiseBurst(ctx, destination, {
         startTime: startTime + 0.095,
         duration: 0.03,
         filterType: 'bandpass',
@@ -220,7 +224,7 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
         q: 1.6,
         peakGain: 0.13,
       });
-      scheduleTone(ctx, {
+      scheduleTone(ctx, destination, {
         type: 'triangle',
         startTime: startTime + 0.095,
         duration: 0.065,
@@ -234,7 +238,7 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
 
     case 'capture': {
       // Resonant low thud
-      scheduleTone(ctx, {
+      scheduleTone(ctx, destination, {
         type: 'triangle',
         startTime,
         duration: 0.15,
@@ -243,7 +247,7 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
         peakGain: 0.22,
         attackSec: 0.005,
       });
-      scheduleNoiseBurst(ctx, {
+      scheduleNoiseBurst(ctx, destination, {
         startTime,
         duration: 0.045,
         filterType: 'lowpass',
@@ -258,7 +262,7 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
       // Warm ascending 3-note chime (C5, E5, G5)
       const notes = [523.25, 659.25, 783.99];
       notes.forEach((freq, idx) => {
-        scheduleTone(ctx, {
+        scheduleTone(ctx, destination, {
           type: 'sine',
           startTime: startTime + idx * 0.055,
           duration: 0.22,
@@ -274,7 +278,7 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
       // Brief uplifting major cadence (C5, E5, G5, C6)
       const notes = [523.25, 659.25, 783.99, 1046.5];
       notes.forEach((freq, idx) => {
-        scheduleTone(ctx, {
+        scheduleTone(ctx, destination, {
           type: idx === notes.length - 1 ? 'triangle' : 'sine',
           startTime: startTime + idx * 0.075,
           duration: idx === notes.length - 1 ? 0.3 : 0.18,
@@ -290,7 +294,7 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
       // Gentle descending cadence (G4, E4, C4)
       const notes = [392.0, 329.63, 261.63];
       notes.forEach((freq, idx) => {
-        scheduleTone(ctx, {
+        scheduleTone(ctx, destination, {
           type: 'sine',
           startTime: startTime + idx * 0.095,
           duration: idx === notes.length - 1 ? 0.28 : 0.18,
@@ -306,7 +310,7 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
       // Neutral resolved two-note cadence (D4, A4)
       const notes = [293.66, 440.0];
       notes.forEach((freq, idx) => {
-        scheduleTone(ctx, {
+        scheduleTone(ctx, destination, {
           type: 'sine',
           startTime: startTime + idx * 0.08,
           duration: 0.24,
@@ -320,43 +324,51 @@ function synthesizeEffect(ctx: AudioContext, effect: SoundEffect, startTime: num
   }
 }
 
+const MASTER_GAIN_ATTENUATION = 0.65;
+
 export function createSoundPlayer(options: SoundPlayerOptions = {}): SoundPlayer {
   const contextFactory = options.createContext ?? defaultCreateAudioContext;
   let muted = options.initialMuted ?? false;
   let audioCtx: AudioContext | null = null;
+  let masterGain: GainNode | null = null;
   let failedInit = false;
 
-  function ensureContext(): AudioContext | null {
-    if (audioCtx !== null) {
-      return audioCtx;
+  function ensureContext(): { readonly ctx: AudioContext; readonly output: AudioNode } | null {
+    if (audioCtx !== null && masterGain !== null) {
+      return { ctx: audioCtx, output: masterGain };
     }
     if (failedInit) {
       return null;
     }
     try {
-      audioCtx = contextFactory();
-      if (audioCtx === null) {
+      const ctx = contextFactory();
+      if (ctx === null) {
         failedInit = true;
+        return null;
       }
-      return audioCtx;
+      const gain = ctx.createGain();
+      gain.gain.value = MASTER_GAIN_ATTENUATION;
+      gain.connect(ctx.destination);
+      audioCtx = ctx;
+      masterGain = gain;
+      return { ctx, output: gain };
     } catch {
       failedInit = true;
       return null;
     }
   }
 
-  function resumeIfSuspended(ctx: AudioContext): void {
+  function runSynthesize(
+    ctx: AudioContext,
+    output: AudioNode,
+    effect: SoundEffect,
+    delaySec: number,
+  ): void {
     try {
-      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-        const result = ctx.resume();
-        if (result && typeof result.catch === 'function') {
-          result.catch(() => {
-            // Ignore autoplay policy rejections
-          });
-        }
-      }
+      const safeDelay = Math.max(0, delaySec);
+      synthesizeEffect(ctx, output, effect, ctx.currentTime + safeDelay);
     } catch {
-      // Ignore Web Audio resume errors
+      // Never allow audio synthesis errors to interrupt gameplay
     }
   }
 
@@ -365,16 +377,32 @@ export function createSoundPlayer(options: SoundPlayerOptions = {}): SoundPlayer
       if (muted) {
         return;
       }
-      const ctx = ensureContext();
-      if (ctx === null) {
+      const rig = ensureContext();
+      if (rig === null) {
         return;
       }
-      resumeIfSuspended(ctx);
-      try {
-        const safeDelay = Math.max(0, delaySec);
-        synthesizeEffect(ctx, effect, ctx.currentTime + safeDelay);
-      } catch {
-        // Never allow audio synthesis errors to interrupt gameplay
+      const { ctx, output } = rig;
+      if (ctx.state === 'running') {
+        runSynthesize(ctx, output, effect, delaySec);
+        return;
+      }
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        try {
+          const result = ctx.resume();
+          if (result && typeof result.then === 'function') {
+            result
+              .then(() => {
+                if (!muted && audioCtx === ctx && ctx.state === 'running') {
+                  runSynthesize(ctx, output, effect, delaySec);
+                }
+              })
+              .catch(() => {
+                // Ignore autoplay policy rejections; drop queued cue cleanly
+              });
+          }
+        } catch {
+          // Ignore Web Audio resume errors
+        }
       }
     },
 
@@ -390,9 +418,36 @@ export function createSoundPlayer(options: SoundPlayerOptions = {}): SoundPlayer
       if (muted) {
         return;
       }
-      const ctx = ensureContext();
-      if (ctx !== null) {
-        resumeIfSuspended(ctx);
+      const rig = ensureContext();
+      if (rig !== null && rig.ctx.state === 'suspended' && typeof rig.ctx.resume === 'function') {
+        try {
+          const result = rig.ctx.resume();
+          if (result && typeof result.catch === 'function') {
+            result.catch(() => {
+              // Ignore autoplay policy rejections
+            });
+          }
+        } catch {
+          // Ignore Web Audio resume errors
+        }
+      }
+    },
+
+    dispose(): void {
+      const ctx = audioCtx;
+      audioCtx = null;
+      masterGain = null;
+      if (ctx !== null && typeof ctx.close === 'function') {
+        try {
+          const result = ctx.close();
+          if (result && typeof result.catch === 'function') {
+            result.catch(() => {
+              // Ignore AudioContext close errors
+            });
+          }
+        } catch {
+          // Ignore AudioContext close errors
+        }
       }
     },
   };

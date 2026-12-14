@@ -15,6 +15,7 @@ function createSpySoundPlayer(initialMuted = false): {
   played: RecordedSound[];
   setMutedCalls: boolean[];
   unlockCalls: number;
+  disposeCalls: number;
 } {
   let muted = initialMuted;
   const played: RecordedSound[] = [];
@@ -23,6 +24,7 @@ function createSpySoundPlayer(initialMuted = false): {
     played,
     setMutedCalls,
     unlockCalls: 0,
+    disposeCalls: 0,
     player: {
       play(effect: SoundEffect, delaySec = 0): void {
         played.push({ effect, delaySec });
@@ -36,6 +38,9 @@ function createSpySoundPlayer(initialMuted = false): {
       },
       unlock(): void {
         spy.unlockCalls += 1;
+      },
+      dispose(): void {
+        spy.disposeCalls += 1;
       },
     } satisfies SoundPlayer,
   };
@@ -979,7 +984,15 @@ describe('GameController interactions', () => {
     controller.undo();
     controller.setFirstPlayer('human');
     controller.newGame();
+    expect(sound.unlockCalls).toBe(0);
     expect(sound.played).toEqual([{ effect: 'slide', delaySec: 0 }]);
+
+    // Starting a Machine-first New Game unlocks Web Audio inside the click gesture
+    controller.setFirstPlayer('machine');
+    controller.newGame();
+    expect(sound.unlockCalls).toBe(1);
+
     controller.destroy();
+    expect(sound.disposeCalls).toBe(1);
   });
 });

@@ -189,6 +189,9 @@ export class GameController {
 
   public newGame(): void {
     this.clearTimer();
+    if (this.firstPlayer === 'machine') {
+      this.soundPlayer.unlock();
+    }
     this.game = createInitialState(this.firstPlayer);
     this.selectedNode = null;
     this.isMachineThinking = false;
@@ -199,6 +202,7 @@ export class GameController {
 
   public destroy(): void {
     this.clearTimer();
+    this.soundPlayer.dispose();
   }
 
   private applyHumanMove(move: Move): void {
