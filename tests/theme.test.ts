@@ -40,6 +40,7 @@ describe('theme utilities', () => {
 
   it('exposes the four curated themes in order with Warm Stone as default', () => {
     expect(DEFAULT_THEME).toBe('warm-stone');
+    expect(THEME_STORAGE_KEY).toBe('nine-men-morris:theme');
     expect(THEMES.map((t) => t.id)).toEqual(['warm-stone', 'dark', 'classic-wood', 'slate']);
     expect(THEMES.map((t) => t.label)).toEqual(['Warm Stone', 'Dark', 'Classic Wood', 'Slate']);
   });
@@ -78,10 +79,10 @@ describe('theme utilities', () => {
   });
 
   it('handles throwing localStorage gracefully in resolveInitialTheme and saveTheme', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    vi.spyOn(window.localStorage, 'getItem').mockImplementation(() => {
       throw new Error('SecurityError');
     });
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
       throw new Error('QuotaExceededError');
     });
 
@@ -89,6 +90,30 @@ describe('theme utilities', () => {
     expect(() => resolveInitialTheme()).not.toThrow();
     expect(resolveInitialTheme()).toBe('warm-stone');
     expect(() => saveTheme('slate')).not.toThrow();
+
+    // When localStorage throws, OS dark mode preference still takes effect
+    mockMatchMedia(true);
+    expect(resolveInitialTheme()).toBe('dark');
+  });
+
+  it('falls back to OS dark mode when window.localStorage getter itself throws', () => {
+    const originalDescriptor = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('SecurityError');
+      },
+    });
+
+    try {
+      mockMatchMedia(true);
+      expect(resolveInitialTheme()).toBe('dark');
+      expect(() => saveTheme('slate')).not.toThrow();
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(window, 'localStorage', originalDescriptor);
+      }
+    }
   });
 
   it('falls back to warm-stone when window.matchMedia throws or is unavailable', () => {

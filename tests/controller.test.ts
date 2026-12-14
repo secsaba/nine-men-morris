@@ -643,4 +643,75 @@ describe('GameController interactions', () => {
     expect(afterSwitch.legalDestinations).toEqual(beforeSwitch.legalDestinations);
     controller.destroy();
   });
+
+  it('defaults initialTheme to warm-stone and preserves theme across pendingCapture, gameOver, and undo', () => {
+    const views: ViewState[] = [];
+    // Placement state where Human has nodes 0 and 1, Machine has 8 and 9; placing at 2 forms mill [0,1,2] -> pendingCapture
+    const pendingSetupState: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        8: 'machine',
+        9: 'machine',
+      }),
+      unplaced: { human: 7, machine: 7 },
+    };
+
+    const controller = new GameController({
+      initialState: pendingSetupState,
+      onRender: (view) => views.push(view),
+    });
+
+    // Omitting initialTheme defaults to warm-stone
+    expect(controller.getViewState().theme).toBe('warm-stone');
+
+    // Form mill -> pendingCapture
+    controller.selectNode(2);
+    const duringCapture = views.at(-1)!;
+    expect(duringCapture.game.pendingCapture).toBe(true);
+    expect(duringCapture.capturableNodes).toEqual([8, 9]);
+
+    // Switch theme during pendingCapture -> preserves capturableNodes and allows completing capture
+    controller.setTheme('dark');
+    const afterCaptureThemeSwitch = views.at(-1)!;
+    expect(afterCaptureThemeSwitch.theme).toBe('dark');
+    expect(afterCaptureThemeSwitch.game.pendingCapture).toBe(true);
+    expect(afterCaptureThemeSwitch.capturableNodes).toEqual([8, 9]);
+
+    // Undo reverts game/history while preserving the newly selected theme
+    controller.undo();
+    const afterUndo = views.at(-1)!;
+    expect(afterUndo.game).toEqual(pendingSetupState);
+    expect(afterUndo.history).toEqual([]);
+    expect(afterUndo.theme).toBe('dark');
+    controller.destroy();
+
+    // Switch theme during gameOver -> preserves result, canUndo, and history
+    const gameOverViews: ViewState[] = [];
+    const gameOverState: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        2: 'human',
+        8: 'machine',
+        9: 'machine',
+      }),
+      phase: 'gameOver',
+      unplaced: { human: 0, machine: 0 },
+      result: { kind: 'win', winner: 'human', reason: 'insufficient-pieces' },
+    };
+    const overController = new GameController({
+      initialState: gameOverState,
+      onRender: (view) => gameOverViews.push(view),
+    });
+    overController.setTheme('slate');
+    const afterOverSwitch = gameOverViews.at(-1)!;
+    expect(afterOverSwitch.theme).toBe('slate');
+    expect(afterOverSwitch.game).toBe(gameOverState);
+    expect(afterOverSwitch.game.result).toEqual(gameOverState.result);
+    expect(afterOverSwitch.canUndo).toBe(false);
+    overController.destroy();
+  });
 });

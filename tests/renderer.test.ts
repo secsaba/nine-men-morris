@@ -499,25 +499,145 @@ describe('renderer (DOM)', () => {
     ]);
     expect(select?.value).toBe('classic-wood');
 
-    // Focus board node first, then move focus to theme select and change theme
+    // Focus a board node, enter Machine thinking (captures pendingNodeFocus),
+    // then move focus to #theme-select, switch theme, and exit thinking -> focus stays on #theme-select
+    const sharedGame = createInitialState();
+    renderApp(root, makeView({ game: sharedGame, theme: 'classic-wood' }), callbacks);
     const node0 = root.querySelector<SVGElement>('[data-node="0"]');
     node0?.focus();
+    expect(document.activeElement).toBe(node0);
+
+    renderApp(
+      root,
+      makeView({ game: sharedGame, theme: 'classic-wood', isMachineThinking: true }),
+      callbacks,
+    );
+    const svgDuringThinking = root.querySelector('.board-svg');
+
     select?.focus();
     select!.value = 'dark';
     select?.dispatchEvent(new Event('change'));
     expect(callbacks.onThemeChange).toHaveBeenCalledWith('dark');
 
-    // Re-rendering with only a theme change must not rebuild the arena SVG or steal focus
-    const existingSvg = root.querySelector('.board-svg');
-    const sharedGame = createInitialState();
-    renderApp(root, makeView({ game: sharedGame, theme: 'classic-wood' }), callbacks);
-    const svgBeforeThemeSwitch = root.querySelector('.board-svg');
-    expect(svgBeforeThemeSwitch).not.toBe(existingSvg);
-
-    renderApp(root, makeView({ game: sharedGame, theme: 'dark' }), callbacks);
+    // Theme-only re-render skips rebuilding the arena SVG and preserves focus on #theme-select
+    renderApp(
+      root,
+      makeView({ game: sharedGame, theme: 'dark', isMachineThinking: true }),
+      callbacks,
+    );
     expect(select?.value).toBe('dark');
-    expect(root.querySelector('.board-svg')).toBe(svgBeforeThemeSwitch);
+    expect(root.querySelector('.board-svg')).toBe(svgDuringThinking);
     expect(document.activeElement).toBe(select);
+
+    // Exiting Machine thinking rebuilds the arena, but cleared pendingNodeFocus does not steal focus
+    renderApp(
+      root,
+      makeView({ game: sharedGame, theme: 'dark', isMachineThinking: false }),
+      callbacks,
+    );
+    expect(root.querySelector('.board-svg')).not.toBe(svgDuringThinking);
+    expect(document.activeElement).toBe(select);
+
+    // Theme-only re-render while a board node is focused keeps focus on that SVG node without rebuild
+    const activeBoardNode = root.querySelector<SVGElement>('[data-node="0"]');
+    const svgBeforeNodeThemeSwitch = root.querySelector('.board-svg');
+    activeBoardNode?.focus();
+    renderApp(
+      root,
+      makeView({ game: sharedGame, theme: 'slate', isMachineThinking: false }),
+      callbacks,
+    );
+    expect(root.querySelector('.board-svg')).toBe(svgBeforeNodeThemeSwitch);
+    expect(document.activeElement).toBe(activeBoardNode);
+  });
+
+  it('rebuilds the arena when selectedNode, isMachineThinking, legalDestinations, or capturableNodes change on the same game', () => {
+    const callbacks = makeCallbacks();
+    const sharedGame = createInitialState();
+
+    renderApp(root, makeView({ game: sharedGame }), callbacks);
+    const svg0 = root.querySelector('.board-svg');
+
+    // selectedNode change invalidates arena
+    renderApp(root, makeView({ game: sharedGame, selectedNode: 0 }), callbacks);
+    const svg1 = root.querySelector('.board-svg');
+    expect(svg1).not.toBe(svg0);
+
+    // legalDestinations length change invalidates arena
+    renderApp(
+      root,
+      makeView({ game: sharedGame, selectedNode: 0, legalDestinations: [1, 7] }),
+      callbacks,
+    );
+    const svg2 = root.querySelector('.board-svg');
+    expect(svg2).not.toBe(svg1);
+
+    // legalDestinations same length with different node IDs invalidates arena
+    renderApp(
+      root,
+      makeView({ game: sharedGame, selectedNode: 0, legalDestinations: [1, 9] }),
+      callbacks,
+    );
+    const svg3 = root.querySelector('.board-svg');
+    expect(svg3).not.toBe(svg2);
+
+    // capturableNodes length change invalidates arena
+    renderApp(
+      root,
+      makeView({
+        game: sharedGame,
+        selectedNode: 0,
+        legalDestinations: [1, 9],
+        capturableNodes: [8],
+      }),
+      callbacks,
+    );
+    const svg4 = root.querySelector('.board-svg');
+    expect(svg4).not.toBe(svg3);
+
+    // capturableNodes same length with different node ID invalidates arena
+    renderApp(
+      root,
+      makeView({
+        game: sharedGame,
+        selectedNode: 0,
+        legalDestinations: [1, 9],
+        capturableNodes: [10],
+      }),
+      callbacks,
+    );
+    const svg5 = root.querySelector('.board-svg');
+    expect(svg5).not.toBe(svg4);
+
+    // isMachineThinking change invalidates arena
+    renderApp(
+      root,
+      makeView({
+        game: sharedGame,
+        selectedNode: 0,
+        legalDestinations: [1, 9],
+        capturableNodes: [10],
+        isMachineThinking: true,
+      }),
+      callbacks,
+    );
+    const svg6 = root.querySelector('.board-svg');
+    expect(svg6).not.toBe(svg5);
+
+    // Identical arena values with only a theme change reuses the existing SVG
+    renderApp(
+      root,
+      makeView({
+        game: sharedGame,
+        selectedNode: 0,
+        legalDestinations: [1, 9],
+        capturableNodes: [10],
+        isMachineThinking: true,
+        theme: 'dark',
+      }),
+      callbacks,
+    );
+    expect(root.querySelector('.board-svg')).toBe(svg6);
   });
 
   it('applies resolved initial theme and persists theme changes through bootstrap()', () => {
@@ -539,5 +659,78 @@ describe('renderer (DOM)', () => {
     expect(controller?.getViewState().theme).toBe('dark');
 
     controller?.destroy();
+  });
+
+  it('handles OS dark mode default, mid-game switching, and throwing storage in bootstrap()', () => {
+    vi.useFakeTimers();
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(prefers-color-scheme: dark)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    try {
+      // First visit with empty localStorage + OS dark mode -> applies dark without writing to storage
+      const controller = bootstrap(root);
+      expect(controller).not.toBeNull();
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+      expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+
+      const select = root.querySelector<HTMLSelectElement>('[data-action="theme-select"]');
+      expect(select?.value).toBe('dark');
+
+      // Mid-game switch while Machine is thinking preserves game/undo/history and persists theme
+      root.querySelector<SVGElement>('[data-node="1"]')?.dispatchEvent(new MouseEvent('click'));
+      expect(controller?.getViewState().isMachineThinking).toBe(true);
+
+      select!.value = 'classic-wood';
+      select?.dispatchEvent(new Event('change'));
+      expect(document.documentElement.getAttribute('data-theme')).toBe('classic-wood');
+      expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('classic-wood');
+
+      vi.advanceTimersByTime(400);
+      expect(controller?.getViewState().isMachineThinking).toBe(false);
+      expect(controller?.getViewState().canUndo).toBe(true);
+      expect(controller?.getViewState().history).toHaveLength(2);
+      controller?.destroy();
+
+      // Throwing localStorage during bootstrap() and theme change still renders & updates DOM
+      const getSpy = vi.spyOn(window.localStorage, 'getItem').mockImplementation(() => {
+        throw new Error('SecurityError');
+      });
+      const setSpy = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+        throw new Error('QuotaExceededError');
+      });
+
+      const resilientController = bootstrap(root);
+      expect(resilientController).not.toBeNull();
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+
+      const resilientSelect = root.querySelector<HTMLSelectElement>('[data-action="theme-select"]');
+      resilientSelect!.value = 'slate';
+      expect(() => resilientSelect?.dispatchEvent(new Event('change'))).not.toThrow();
+      expect(document.documentElement.getAttribute('data-theme')).toBe('slate');
+      expect(resilientController?.getViewState().theme).toBe('slate');
+
+      getSpy.mockRestore();
+      setSpy.mockRestore();
+      resilientController?.destroy();
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: originalMatchMedia,
+      });
+    }
   });
 });
