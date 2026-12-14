@@ -515,15 +515,7 @@ interface AppShell {
 }
 
 function sameNodeList(a: readonly NodeId[], b: readonly NodeId[]): boolean {
-  if (a.length !== b.length) {
-    return false;
-  }
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) {
-      return false;
-    }
-  }
-  return true;
+  return a.length === b.length && a.every((node, index) => node === b[index]);
 }
 
 function isSameArena(prev: ArenaSnapshot | null, view: ViewState): boolean {
@@ -605,6 +597,38 @@ function restoreBoardFocus(shell: AppShell, view: ViewState): void {
   }
 }
 
+function createThemeControl(onThemeChange: (theme: ThemeId) => void): {
+  readonly group: HTMLDivElement;
+  readonly select: HTMLSelectElement;
+} {
+  const group = document.createElement('div');
+  group.className = 'theme-group';
+
+  const label = document.createElement('label');
+  label.className = 'control-label';
+  label.htmlFor = 'theme-select';
+  label.textContent = 'Theme';
+
+  const select = document.createElement('select');
+  select.id = 'theme-select';
+  select.className = 'theme-select';
+  select.setAttribute('data-action', 'theme-select');
+  for (const themeOption of THEMES) {
+    const option = document.createElement('option');
+    option.value = themeOption.id;
+    option.textContent = themeOption.label;
+    select.appendChild(option);
+  }
+  select.addEventListener('change', () => {
+    if (isThemeId(select.value)) {
+      onThemeChange(select.value);
+    }
+  });
+
+  group.append(label, select);
+  return { group, select };
+}
+
 function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   root.replaceChildren();
 
@@ -637,16 +661,9 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     { id: 'hard', label: 'Hard' },
   ];
 
-  const themeSelect = document.createElement('select');
-  themeSelect.id = 'theme-select';
-  themeSelect.className = 'theme-select';
-  themeSelect.setAttribute('data-action', 'theme-select');
-  for (const themeOption of THEMES) {
-    const opt = document.createElement('option');
-    opt.value = themeOption.id;
-    opt.textContent = themeOption.label;
-    themeSelect.appendChild(opt);
-  }
+  const { group: themeGroup, select: themeSelect } = createThemeControl((theme) =>
+    shell.callbacks.onThemeChange(theme),
+  );
 
   const undoButton = document.createElement('button');
   undoButton.type = 'button';
@@ -675,11 +692,6 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     pendingNodeFocus: null,
   };
 
-  themeSelect.addEventListener('change', () => {
-    if (isThemeId(themeSelect.value)) {
-      shell.callbacks.onThemeChange(themeSelect.value);
-    }
-  });
   undoButton.addEventListener('click', () => shell.callbacks.onUndo());
 
   for (const level of levels) {
@@ -719,14 +731,6 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     firstPlayerButtons.set(option.id, btn);
     firstPlayerGroup.appendChild(btn);
   }
-
-  const themeGroup = document.createElement('div');
-  themeGroup.className = 'theme-group';
-  const themeLabel = document.createElement('label');
-  themeLabel.className = 'control-label';
-  themeLabel.htmlFor = 'theme-select';
-  themeLabel.textContent = 'Theme';
-  themeGroup.append(themeLabel, themeSelect);
 
   const newGameBtn = document.createElement('button');
   newGameBtn.type = 'button';

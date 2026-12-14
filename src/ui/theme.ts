@@ -22,31 +22,36 @@ export function isThemeId(value: unknown): value is ThemeId {
   return typeof value === 'string' && THEME_IDS.has(value);
 }
 
-export function resolveInitialTheme(): ThemeId {
+function readStoredTheme(): ThemeId | null {
   try {
-    if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
-      const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-      if (isThemeId(stored)) {
-        return stored;
-      }
+    if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
+      return null;
     }
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return isThemeId(stored) ? stored : null;
   } catch {
-    // Ignore restricted/unavailable storage
+    return null;
   }
+}
 
+function prefersDarkScheme(): boolean {
   try {
-    if (
+    return (
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-color-scheme: dark)').matches
-    ) {
-      return 'dark';
-    }
+    );
   } catch {
-    // Ignore matchMedia errors
+    return false;
   }
+}
 
-  return DEFAULT_THEME;
+export function resolveInitialTheme(): ThemeId {
+  const stored = readStoredTheme();
+  if (stored !== null) {
+    return stored;
+  }
+  return prefersDarkScheme() ? 'dark' : DEFAULT_THEME;
 }
 
 export function saveTheme(theme: ThemeId): void {
