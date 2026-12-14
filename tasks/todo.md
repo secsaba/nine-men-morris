@@ -63,13 +63,13 @@ Plan: `tasks/plan.md`
 **Description:** Add `onToggleMute: () => void` to `RendererCallbacks` in `src/ui/renderer.ts` and render a compact `.mute-btn` (`type="button"`, `data-action="toggle-mute"`, `aria-pressed`, dynamic `aria-label`, inline SVG speaker icon, visible `Sound`/`Muted` label) in `.controls`, updating it in place in `renderApp()` without including `isMuted` in `isSameArena(...)`. Add theme-tokenized `.mute-btn` styles across all 4 themes in `src/styles/main.css` (zero inline `style=` attributes, WCAG AA contrast, visible `:focus-visible`). Wire `resolveInitialMuted()`, `saveMuted(...)`, and `createSoundPlayer(...)` in `src/main.ts`. Add DOM tests in `tests/renderer.test.ts`.
 
 **Acceptance criteria:**
-- [ ] Mute button renders with `data-action="toggle-mute"`, accurate `aria-pressed` and `aria-label` (`"Mute sound effects"` / `"Unmute sound effects"`), works via click and keyboard (`Enter`/`Space`), and uses zero inline `style=` attributes
-- [ ] Toggling mute updates the button in place without re-rendering `.arena` or resetting keyboard focus on board intersections
-- [ ] `bootstrap()` initializes mute state from `localStorage`, creates the `SoundPlayer`, and persists mute toggles via `saveMuted(...)`
+- [x] Mute button renders with `data-action="toggle-mute"`, accurate `aria-pressed` and `aria-label` (`"Mute sound effects"` / `"Unmute sound effects"`), works via click and keyboard (`Enter`/`Space`), and uses zero inline `style=` attributes
+- [x] Toggling mute updates the button in place without re-rendering `.arena` or resetting keyboard focus on board intersections
+- [x] `bootstrap()` initializes mute state from `localStorage`, creates the `SoundPlayer`, and persists mute toggles via `saveMuted(...)`
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts tests/sound.test.ts`
-- [ ] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
+- [x] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts tests/sound.test.ts`
+- [x] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
 
 **Dependencies:** Task 2
 

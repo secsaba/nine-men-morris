@@ -32,6 +32,7 @@ export interface RendererCallbacks {
   readonly onDifficultyChange: (difficulty: Difficulty) => void;
   readonly onFirstPlayerChange: (player: Player) => void;
   readonly onThemeChange: (theme: ThemeId) => void;
+  readonly onToggleMute: () => void;
   readonly onUndo: () => void;
   readonly onNewGame: () => void;
 }
@@ -693,6 +694,8 @@ interface AppShell {
   readonly diffButtons: ReadonlyMap<Difficulty, HTMLButtonElement>;
   readonly firstPlayerButtons: ReadonlyMap<Player, HTMLButtonElement>;
   readonly themeSelect: HTMLSelectElement;
+  readonly muteButton: HTMLButtonElement;
+  readonly muteLabel: HTMLSpanElement;
   readonly undoButton: HTMLButtonElement;
   readonly statusDot: HTMLSpanElement;
   readonly statusLabel: HTMLSpanElement;
@@ -821,6 +824,50 @@ function createThemeControl(onThemeChange: (theme: ThemeId) => void): {
   return { group, select };
 }
 
+function createMuteButton(onToggleMute: () => void): {
+  readonly button: HTMLButtonElement;
+  readonly label: HTMLSpanElement;
+} {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'mute-btn';
+  button.setAttribute('data-action', 'toggle-mute');
+  button.setAttribute('aria-pressed', 'false');
+  button.setAttribute('aria-label', 'Mute sound effects');
+
+  const icon = svgEl('svg', {
+    class: 'mute-icon',
+    viewBox: '0 0 24 24',
+    width: 15,
+    height: 15,
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 2,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  });
+  icon.appendChild(svgEl('polygon', { points: '11 5 6 9 2 9 2 15 6 15 11 19 11 5' }));
+
+  const waves = svgEl('g', { class: 'mute-icon-waves' });
+  waves.appendChild(svgEl('path', { d: 'M15.5 8.5a5 5 0 0 1 0 7' }));
+  waves.appendChild(svgEl('path', { d: 'M18.8 5.2a9 9 0 0 1 0 13.6' }));
+  icon.appendChild(waves);
+
+  const slash = svgEl('g', { class: 'mute-icon-slash' });
+  slash.appendChild(svgEl('line', { x1: 22, y1: 9, x2: 16, y2: 15 }));
+  slash.appendChild(svgEl('line', { x1: 16, y1: 9, x2: 22, y2: 15 }));
+  icon.appendChild(slash);
+
+  const label = document.createElement('span');
+  label.className = 'mute-label';
+  label.textContent = 'Sound';
+
+  button.append(icon, label);
+  button.addEventListener('click', () => onToggleMute());
+  return { button, label };
+}
+
 function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   root.replaceChildren();
 
@@ -857,6 +904,10 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     shell.callbacks.onThemeChange(theme),
   );
 
+  const { button: muteButton, label: muteLabel } = createMuteButton(() =>
+    shell.callbacks.onToggleMute(),
+  );
+
   const undoButton = document.createElement('button');
   undoButton.type = 'button';
   undoButton.className = 'undo-btn';
@@ -871,6 +922,8 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     diffButtons,
     firstPlayerButtons,
     themeSelect,
+    muteButton,
+    muteLabel,
     undoButton,
     statusDot: document.createElement('span'),
     statusLabel: document.createElement('span'),
@@ -931,7 +984,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   newGameBtn.setAttribute('data-action', 'new-game');
   newGameBtn.addEventListener('click', () => shell.callbacks.onNewGame());
 
-  controls.append(diffGroup, firstPlayerGroup, themeGroup, undoButton, newGameBtn);
+  controls.append(diffGroup, firstPlayerGroup, themeGroup, muteButton, undoButton, newGameBtn);
   topBar.append(titleGroup, controls);
 
   // Persistent aria-live status banner
@@ -982,6 +1035,12 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
     btn.setAttribute('aria-pressed', String(view.firstPlayer === id));
   }
   shell.themeSelect.value = view.theme;
+  shell.muteButton.setAttribute('aria-pressed', String(view.isMuted));
+  shell.muteButton.setAttribute(
+    'aria-label',
+    view.isMuted ? 'Unmute sound effects' : 'Mute sound effects',
+  );
+  shell.muteLabel.textContent = view.isMuted ? 'Muted' : 'Sound';
   shell.undoButton.disabled = !view.canUndo;
 
   // Update persistent aria-live status banner in place

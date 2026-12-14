@@ -42,7 +42,7 @@ src/ui/sound.ts (Web Audio synthesis, SoundPlayer, localStorage persistence)
 - [x] All 8 sound cues, lazy unlock, persistence, and controller event mappings are verified
 
 ### Phase 2: Header Mute Toggle UI & Bootstrap Wiring
-- [ ] Task 3: Add accessible Mute toggle control (`src/ui/renderer.ts`, `src/styles/main.css`), wire `src/main.ts`, and add DOM tests (`tests/renderer.test.ts`)
+- [x] Task 3: Add accessible Mute toggle control (`src/ui/renderer.ts`, `src/styles/main.css`), wire `src/main.ts`, and add DOM tests (`tests/renderer.test.ts`)
 
 ### Phase 3: Spec Closure & Final Verification
 - [ ] Task 4: Fold changes into `SPEC.md`, mark `spec/SPEC-sound-effects.md` implemented, update `spec/BACKLOG.md`, and run full checks

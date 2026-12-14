@@ -5,6 +5,7 @@ import { createInitialState } from '../src/engine/rules';
 import type { GameState } from '../src/engine/types';
 import { bootstrap } from '../src/main';
 import { GameController } from '../src/ui/controller';
+import { SOUND_STORAGE_KEY } from '../src/ui/sound';
 import { THEME_STORAGE_KEY } from '../src/ui/theme';
 import { renderApp, type RendererCallbacks, type ViewState } from '../src/ui/renderer';
 
@@ -31,6 +32,7 @@ function makeCallbacks(overrides: Partial<RendererCallbacks> = {}): RendererCall
     onDifficultyChange: vi.fn(),
     onFirstPlayerChange: vi.fn(),
     onThemeChange: vi.fn(),
+    onToggleMute: vi.fn(),
     onUndo: vi.fn(),
     onNewGame: vi.fn(),
     ...overrides,
@@ -52,6 +54,7 @@ describe('renderer (DOM)', () => {
   afterEach(() => {
     vi.useRealTimers();
     window.localStorage.removeItem(THEME_STORAGE_KEY);
+    window.localStorage.removeItem(SOUND_STORAGE_KEY);
     document.documentElement.removeAttribute('data-theme');
   });
 
@@ -1290,6 +1293,7 @@ describe('renderer (DOM)', () => {
       onDifficultyChange: (difficulty) => controller?.setDifficulty(difficulty),
       onFirstPlayerChange: (player) => controller?.setFirstPlayer(player),
       onThemeChange: (theme) => controller?.setTheme(theme),
+      onToggleMute: () => controller?.toggleMute(),
       onUndo: () => controller?.undo(),
       onNewGame: () => controller?.newGame(),
     };
@@ -1417,5 +1421,55 @@ describe('renderer (DOM)', () => {
         value: originalAnimate,
       });
     }
+  });
+
+  it('renders an accessible mute toggle that updates in place without re-rendering the board arena', () => {
+    const callbacks = makeCallbacks();
+    const game = createInitialState();
+    renderApp(root, makeView({ game, isMuted: false }), callbacks);
+
+    const muteBtn = root.querySelector<HTMLButtonElement>('[data-action="toggle-mute"]');
+    expect(muteBtn).not.toBeNull();
+    expect(muteBtn?.type).toBe('button');
+    expect(muteBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(muteBtn?.getAttribute('aria-label')).toBe('Mute sound effects');
+    expect(muteBtn?.textContent).toContain('Sound');
+    expect(muteBtn?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(root.querySelector('[style]')).toBeNull();
+
+    const initialBoardSvg = root.querySelector('.board-svg');
+    expect(initialBoardSvg).not.toBeNull();
+
+    muteBtn?.click();
+    expect(callbacks.onToggleMute).toHaveBeenCalledTimes(1);
+
+    // Re-render with isMuted: true on the same game -> updates button in place, does NOT rebuild .arena
+    renderApp(root, makeView({ game, isMuted: true }), callbacks);
+    expect(muteBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(muteBtn?.getAttribute('aria-label')).toBe('Unmute sound effects');
+    expect(muteBtn?.textContent).toContain('Muted');
+    expect(root.querySelector('.board-svg')).toBe(initialBoardSvg);
+    expect(root.querySelector('[style]')).toBeNull();
+  });
+
+  it('hydrates and persists mute preference in bootstrap()', () => {
+    window.localStorage.setItem(SOUND_STORAGE_KEY, 'true');
+    const controller = bootstrap(root);
+    expect(controller).not.toBeNull();
+
+    const muteBtn = root.querySelector<HTMLButtonElement>('[data-action="toggle-mute"]');
+    expect(muteBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(muteBtn?.textContent).toContain('Muted');
+
+    muteBtn?.click();
+    expect(muteBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(muteBtn?.textContent).toContain('Sound');
+    expect(window.localStorage.getItem(SOUND_STORAGE_KEY)).toBe('false');
+
+    muteBtn?.click();
+    expect(muteBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(window.localStorage.getItem(SOUND_STORAGE_KEY)).toBe('true');
+
+    controller?.destroy();
   });
 });

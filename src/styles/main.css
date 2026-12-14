@@ -327,6 +327,7 @@ body {
   color: var(--text-on-accent);
 }
 
+.mute-btn,
 .undo-btn,
 .new-game-btn {
   border: 1px solid var(--border-board);
@@ -344,6 +345,27 @@ body {
     opacity 140ms ease;
 }
 
+.mute-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+}
+
+.mute-icon {
+  flex-shrink: 0;
+}
+
+.mute-btn[aria-pressed='false'] .mute-icon-slash,
+.mute-btn[aria-pressed='true'] .mute-icon-waves {
+  display: none;
+}
+
+.mute-btn[aria-pressed='true'] {
+  color: var(--text-secondary);
+}
+
+.mute-btn:hover,
 .undo-btn:hover:not(:disabled),
 .new-game-btn:hover {
   background: var(--text-primary);
@@ -358,6 +380,7 @@ body {
 .diff-btn:focus-visible,
 .first-player-btn:focus-visible,
 .theme-select:focus-visible,
+.mute-btn:focus-visible,
 .undo-btn:focus-visible,
 .new-game-btn:focus-visible {
   outline: 2px solid var(--accent-machine-move);
