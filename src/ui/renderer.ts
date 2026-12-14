@@ -277,6 +277,70 @@ function createStoneVisual(pt: Point, player: Player, extraClass = ''): SVGGElem
   return stoneGroup;
 }
 
+function createAnimationLayer(): SVGGElement {
+  return svgEl('g', { class: 'animation-layer', 'aria-hidden': 'true' });
+}
+
+function attachMoveAnimationLayer(
+  svg: SVGSVGElement,
+  transition: MoveTransition,
+  destStoneVisual: SVGGElement | null,
+): (() => void) | null {
+  if (transition.kind === 'capture') {
+    const animationLayer = createAnimationLayer();
+    const ghost = svgEl('g', { class: 'capture-ghost' });
+    ghost.appendChild(createStoneVisual(NODE_COORDS[transition.node]!, transition.player));
+    ghost.addEventListener('animationend', () => animationLayer.remove(), { once: true });
+    animationLayer.appendChild(ghost);
+    svg.appendChild(animationLayer);
+    return null;
+  }
+
+  if ((transition.kind !== 'slide' && transition.kind !== 'fly') || destStoneVisual === null) {
+    return null;
+  }
+
+  const isFly = transition.kind === 'fly';
+  const ghost = svgEl('g', {
+    class: isFly ? 'moving-stone-ghost moving-stone-ghost--flying' : 'moving-stone-ghost',
+  });
+  if (typeof ghost.animate !== 'function') {
+    return null;
+  }
+
+  const fromPt = NODE_COORDS[transition.from]!;
+  const toPt = NODE_COORDS[transition.to]!;
+  const animationLayer = createAnimationLayer();
+  ghost.appendChild(createStoneVisual(toPt, transition.player));
+  animationLayer.appendChild(ghost);
+  svg.appendChild(animationLayer);
+
+  destStoneVisual.classList.add('stone-visual--animating');
+
+  const dx = fromPt.x - toPt.x;
+  const dy = fromPt.y - toPt.y;
+  const keyframes: Keyframe[] = isFly
+    ? [
+        { transform: `translate(${dx}px, ${dy}px) scale(1)` },
+        { transform: `translate(${dx * 0.5}px, ${dy * 0.5}px) scale(1.18)`, offset: 0.45 },
+        { transform: 'translate(0px, 0px) scale(1)' },
+      ]
+    : [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }];
+  const options: KeyframeAnimationOptions = isFly
+    ? { duration: 320, easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)', fill: 'forwards' }
+    : { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' };
+
+  return (): void => {
+    const anim = ghost.animate(keyframes, options);
+    const finish = (): void => {
+      animationLayer.remove();
+      destStoneVisual.classList.remove('stone-visual--animating');
+    };
+    anim.onfinish = finish;
+    anim.oncancel = finish;
+  };
+}
+
 function renderMillHighlights(mills: readonly Mill[]): SVGGElement {
   const group = svgEl('g', { class: 'mill-highlights', 'aria-hidden': 'true' });
   for (const [start, , end] of mills) {
@@ -571,64 +635,10 @@ function renderBoardSvg(
   }
 
   // 5. Top-level animation layer for transient moving/captured stones (above nodes, preserves Tab order)
-  let startAnimation: (() => void) | null = null;
-  if (!reducedMotion && transition !== null) {
-    if (transition.kind === 'capture') {
-      const animationLayer = svgEl('g', { class: 'animation-layer', 'aria-hidden': 'true' });
-      const capPt = NODE_COORDS[transition.node]!;
-      const ghost = svgEl('g', { class: 'capture-ghost' });
-      ghost.appendChild(createStoneVisual(capPt, transition.player));
-      ghost.addEventListener('animationend', () => animationLayer.remove(), { once: true });
-      animationLayer.appendChild(ghost);
-      svg.appendChild(animationLayer);
-    } else if (
-      (transition.kind === 'slide' || transition.kind === 'fly') &&
-      destStoneVisual !== null
-    ) {
-      const fromPt = NODE_COORDS[transition.from]!;
-      const toPt = NODE_COORDS[transition.to]!;
-      const ghost = svgEl('g', {
-        class:
-          transition.kind === 'fly'
-            ? 'moving-stone-ghost moving-stone-ghost--flying'
-            : 'moving-stone-ghost',
-      });
-      if (typeof ghost.animate === 'function') {
-        const animationLayer = svgEl('g', { class: 'animation-layer', 'aria-hidden': 'true' });
-        ghost.appendChild(createStoneVisual(toPt, transition.player));
-        animationLayer.appendChild(ghost);
-        svg.appendChild(animationLayer);
-
-        const targetStone = destStoneVisual;
-        targetStone.classList.add('stone-visual--animating');
-
-        const dx = fromPt.x - toPt.x;
-        const dy = fromPt.y - toPt.y;
-        const keyframes: Keyframe[] =
-          transition.kind === 'fly'
-            ? [
-                { transform: `translate(${dx}px, ${dy}px) scale(1)` },
-                { transform: `translate(${dx * 0.5}px, ${dy * 0.5}px) scale(1.18)`, offset: 0.45 },
-                { transform: 'translate(0px, 0px) scale(1)' },
-              ]
-            : [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }];
-        const options: KeyframeAnimationOptions =
-          transition.kind === 'fly'
-            ? { duration: 320, easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)', fill: 'forwards' }
-            : { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' };
-
-        startAnimation = (): void => {
-          const anim = ghost.animate(keyframes, options);
-          const finish = (): void => {
-            animationLayer.remove();
-            targetStone.classList.remove('stone-visual--animating');
-          };
-          anim.onfinish = finish;
-          anim.oncancel = finish;
-        };
-      }
-    }
-  }
+  const startAnimation =
+    !reducedMotion && transition !== null
+      ? attachMoveAnimationLayer(svg, transition, destStoneVisual)
+      : null;
 
   return { svg, startAnimation };
 }
