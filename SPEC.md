@@ -35,7 +35,8 @@ Build a clean, aesthetic, playable **Nine Men's Morris** web game hosted on **Gi
    - **Legal Move Highlighting**: During the Movement and Flying phases (when no pieces remain to add), selecting one of the human player's pieces highlights **every legal destination intersection** on the board (adjacent empty nodes in Moving phase; all empty nodes in Flying phase). Clicking a highlighted intersection executes the move; clicking another owned piece switches selection; clicking the selected piece again deselects it.
    - **Capture Prompt Highlighting**: When the human forms a mill, all legally capturable opponent pieces are highlighted so the player knows exactly which pieces can be taken.
    - **Piece Motion Animations & Mill Highlights**: Forward moves animate smoothly for both Human and Machine — sliding glides along the board (~220ms), flying uses a distinct lift-and-glide arc/scale (~320ms), placements pop in subtly (~180ms), and captures fade/shrink out (~220ms) — using CSP-safe Web Animations API and CSS keyframes (zero inline `style=` attributes, never replayed on selection/theme/Undo/New Game, non-blocking). Newly formed single or double mills render a glowing SVG highlight along the mill line(s) and stone halos across all themes until the next non-mill move. Under `prefers-reduced-motion: reduce`, piece motion and pulsing keyframes are suppressed while static mill highlights remain visible.
-   - **Status, Controls & Move History**: Compact header/panel displaying current turn, current phase/prompt (e.g., *"Your turn — place a piece"*, *"Mill! Choose a machine piece to remove"*, *"Machine is thinking..."*), difficulty selector, **First: You | Machine** selector (applied on next New Game), **Theme** selector (**Warm Stone**, **Dark**, **Classic Wood**, **Slate** — applied immediately via `data-theme`, persisted in `localStorage`, defaulting to Dark when OS `prefers-color-scheme: dark` matches), **Undo** button (rewinding to the Human's previous decision point across normal turns, pending capture, Machine thinking, and gameOver), New Game button, and a scrollable algebraic **Move History** panel (`d7`, `d7 ×g4`, `d7–d6`, `d7–d6 ×g4`) below the board.
+   - **Sound Effects & Mute Toggle**: Zero-dependency Web Audio API synthesis (`src/ui/sound.ts`) plays subtle stone clicks (`place`), soft slides (`slide`), airy swoosh-taps (`fly`), low resonant capture thuds (`capture`), ascending harmonic mill chimes (`mill`), and `win`/`loss`/`draw` cadences for genuine forward moves by both Human and Machine (silent on selection, Undo, New Game, and settings changes). `AudioContext` initializes lazily and degrades safely when suspended or unavailable. A keyboard-accessible header **Sound / Muted** toggle (`aria-pressed`) defaults to Sound On, persists in `localStorage` (`nine-men-morris:sound-muted`), and updates in place without re-rendering the board arena.
+   - **Status, Controls & Move History**: Compact header/panel displaying current turn, current phase/prompt (e.g., *"Your turn — place a piece"*, *"Mill! Choose a machine piece to remove"*, *"Machine is thinking..."*), difficulty selector, **First: You | Machine** selector (applied on next New Game), **Theme** selector (**Warm Stone**, **Dark**, **Classic Wood**, **Slate** — applied immediately via `data-theme`, persisted in `localStorage`, defaulting to Dark when OS `prefers-color-scheme: dark` matches), **Sound / Muted** toggle (persisted in `localStorage`), **Undo** button (rewinding to the Human's previous decision point across normal turns, pending capture, Machine thinking, and gameOver), New Game button, and a scrollable algebraic **Move History** panel (`d7`, `d7 ×g4`, `d7–d6`, `d7–d6 ×g4`) below the board.
 
 4. **Nix Flake Development Environment & GitHub Pages Deployment**
    - `flake.nix` provides a reproducible `devShell` (`nix develop`) pinned to `nixos-26.11` with Node.js 24 LTS and git.
@@ -119,17 +120,19 @@ nine-men-morris/
 │   │   ├── notation.ts        # Pure algebraic move notation formatter (a1–g7)
 │   │   └── ai.ts              # Easy / Medium / Hard AI (minimax + alpha-beta pruning)
 │   └── ui/
-│       ├── renderer.ts        # SVG board renderer, piece trays, move/legal highlights, history panel
+│       ├── renderer.ts        # SVG board renderer, piece trays, move/legal highlights, mute toggle, history panel
 │       ├── historyPanel.ts    # Scrollable algebraic move history panel
+│       ├── sound.ts           # Web Audio synthesizer (8 cues), lazy AudioContext unlock & mute persistence
 │       ├── theme.ts           # Theme catalog (Warm Stone, Dark, Classic Wood, Slate), persistence & OS fallback
-│       └── controller.ts      # User interaction, selection, theme/firstPlayer state, undo/history stack, async AI turns
+│       └── controller.ts      # User interaction, selection, theme/firstPlayer/mute state, undo/history stack, async AI turns
 └── tests/
     ├── board.test.ts          # Graph symmetry, adjacency, mill definitions
     ├── rules.test.ts          # Placement, movement, flying, mill/capture edge cases, win/draw, startingPlayer
     ├── notation.test.ts       # Pure algebraic notation formatting
     ├── ai.test.ts             # Legal move generation, mill capture priority, difficulty bounds & latency
-    ├── controller.test.ts     # Interactive flows, firstPlayer/theme preferences, undo & history stack
-    ├── renderer.test.ts       # happy-dom DOM tests: a11y, keyboard nav, focus restoration, theme select, history panel
+    ├── controller.test.ts     # Interactive flows, firstPlayer/theme/mute preferences, sound triggers, undo & history stack
+    ├── renderer.test.ts       # happy-dom DOM tests: a11y, keyboard nav, focus restoration, theme/mute controls, history panel
+    ├── sound.test.ts          # Web Audio synthesis, gain/delay bounds, mute persistence, fallback guards
     └── theme.test.ts          # Theme validation, localStorage persistence, prefers-color-scheme fallback
 ```
 

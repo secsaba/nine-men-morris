@@ -1,6 +1,6 @@
 # Spec Delta: Sound Effects
 
-Status: proposed
+Status: implemented
 
 ## Objective
 

@@ -16,7 +16,7 @@ Pick items one by one in future sessions: create a delta spec at `spec/SPEC-<cha
 
 - [ ] **Board Coordinate Labels** — Optional `a–g` / `1–7` algebraic labels along the board edges so move notation (`d7–d6 ×g4`) maps visually at a glance.
 - [x] **Piece Slide / Fly Animations & Mill Highlights** — Smooth SVG transition when a piece moves to its destination, plus a glowing highlight along a newly formed mill ([`spec/SPEC-animations-mill-highlights.md`](SPEC-animations-mill-highlights.md)).
-- [ ] **Sound Effects** — Synthesized Web Audio stone clicks, capture thuds, and mill chimes (zero audio assets or runtime dependencies) with a mute toggle.
+- [x] **Sound Effects** — Synthesized Web Audio stone clicks, capture thuds, and mill chimes (zero audio assets or runtime dependencies) with a mute toggle ([`spec/SPEC-sound-effects.md`](SPEC-sound-effects.md)).
 - [x] **Board Themes & Dark Mode** — Selectable visual themes (Warm Stone, Dark, Classic Wood, Slate) using CSS custom properties with WCAG AA contrast, `localStorage` persistence, and `prefers-color-scheme: dark` default ([`spec/SPEC-board-themes.md`](SPEC-board-themes.md)).
 
 ## AI & Engineering Polish

@@ -45,12 +45,12 @@ src/ui/sound.ts (Web Audio synthesis, SoundPlayer, localStorage persistence)
 - [x] Task 3: Add accessible Mute toggle control (`src/ui/renderer.ts`, `src/styles/main.css`), wire `src/main.ts`, and add DOM tests (`tests/renderer.test.ts`)
 
 ### Phase 3: Spec Closure & Final Verification
-- [ ] Task 4: Fold changes into `SPEC.md`, mark `spec/SPEC-sound-effects.md` implemented, update `spec/BACKLOG.md`, and run full checks
+- [x] Task 4: Fold changes into `SPEC.md`, mark `spec/SPEC-sound-effects.md` implemented, update `spec/BACKLOG.md`, and run full checks
 
 ### Checkpoint: Complete
-- [ ] All acceptance criteria in `spec/SPEC-sound-effects.md` satisfied
-- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
-- [ ] Ready for human review
+- [x] All acceptance criteria in `spec/SPEC-sound-effects.md` satisfied
+- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
+- [x] Ready for human review
 
 ## Risks and Mitigations
 

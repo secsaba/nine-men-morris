@@ -88,13 +88,13 @@ Plan: `tasks/plan.md`
 **Description:** Update `SPEC.md` to document synthesized Web Audio sound effects and the persistent mute toggle (including `src/ui/sound.ts` and `tests/sound.test.ts` in the project structure), set `spec/SPEC-sound-effects.md` header to `Status: implemented`, check off **Sound Effects** in `spec/BACKLOG.md` with a link to `spec/SPEC-sound-effects.md`, and run the full verification suite.
 
 **Acceptance criteria:**
-- [ ] `SPEC.md` accurately reflects the shipped sound effects and mute toggle
-- [ ] `spec/SPEC-sound-effects.md` has `Status: implemented` and `spec/BACKLOG.md` checks off **Sound Effects** linking to it
-- [ ] `src/engine/` is untouched with ≥ 90% line/branch coverage, `vite.config.ts` CSP is unchanged, and zero runtime dependencies were added
+- [x] `SPEC.md` accurately reflects the shipped sound effects and mute toggle
+- [x] `spec/SPEC-sound-effects.md` has `Status: implemented` and `spec/BACKLOG.md` checks off **Sound Effects** linking to it
+- [x] `src/engine/` is untouched with ≥ 90% line/branch coverage, `vite.config.ts` CSP is unchanged, and zero runtime dependencies were added
 
 **Verification:**
-- [ ] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
-- [ ] Diff check: `git status` and `git diff --stat` confirm only expected files changed
+- [x] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
+- [x] Diff check: `git status` and `git diff --stat` confirm only expected files changed
 
 **Dependencies:** Task 3
 
@@ -108,6 +108,6 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: Complete
-- [ ] All acceptance criteria in `spec/SPEC-sound-effects.md` satisfied
-- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` all pass
-- [ ] Ready for human review
+- [x] All acceptance criteria in `spec/SPEC-sound-effects.md` satisfied
+- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` all pass
+- [x] Ready for human review
