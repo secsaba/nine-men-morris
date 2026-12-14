@@ -245,7 +245,7 @@ function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return false;
   }
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return window.matchMedia('(prefers-reduced-motion: reduce)')?.matches ?? false;
 }
 
 type MoveTransition =
@@ -367,7 +367,7 @@ function renderBoardSvg(
   view: ViewState,
   onNodeSelect: (node: NodeId) => void,
   transition: MoveTransition | null,
-): SVGSVGElement {
+): { readonly svg: SVGSVGElement; readonly startAnimation: (() => void) | null } {
   const { game, selectedNode, legalDestinations, capturableNodes } = view;
   const reducedMotion = prefersReducedMotion();
   const svg = svgEl('svg', {
@@ -571,13 +571,14 @@ function renderBoardSvg(
   }
 
   // 5. Top-level animation layer for transient moving/captured stones (above nodes, preserves Tab order)
+  let startAnimation: (() => void) | null = null;
   if (!reducedMotion && transition !== null) {
     if (transition.kind === 'capture') {
       const animationLayer = svgEl('g', { class: 'animation-layer', 'aria-hidden': 'true' });
       const capPt = NODE_COORDS[transition.node]!;
       const ghost = svgEl('g', { class: 'capture-ghost' });
       ghost.appendChild(createStoneVisual(capPt, transition.player));
-      ghost.addEventListener('animationend', () => ghost.remove(), { once: true });
+      ghost.addEventListener('animationend', () => animationLayer.remove(), { once: true });
       animationLayer.appendChild(ghost);
       svg.appendChild(animationLayer);
     } else if (
@@ -616,18 +617,20 @@ function renderBoardSvg(
             ? { duration: 320, easing: 'cubic-bezier(0.25, 0.8, 0.25, 1)', fill: 'forwards' }
             : { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' };
 
-        const anim = ghost.animate(keyframes, options);
-        const finish = (): void => {
-          ghost.remove();
-          targetStone.classList.remove('stone-visual--animating');
+        startAnimation = (): void => {
+          const anim = ghost.animate(keyframes, options);
+          const finish = (): void => {
+            animationLayer.remove();
+            targetStone.classList.remove('stone-visual--animating');
+          };
+          anim.onfinish = finish;
+          anim.oncancel = finish;
         };
-        anim.onfinish = finish;
-        anim.oncancel = finish;
       }
     }
   }
 
-  return svg;
+  return { svg, startAnimation };
 }
 
 interface ArenaSnapshot {
@@ -651,7 +654,8 @@ function detectMoveTransition(prev: ArenaSnapshot | null, view: ViewState): Move
     prev.game.pendingCapture &&
     !view.game.pendingCapture &&
     nextLen === prev.historyLength &&
-    last.captured !== null
+    last.captured !== null &&
+    view.game.board[last.captured] === null
   ) {
     const capturedOwner = prev.game.board[last.captured] ?? null;
     if (capturedOwner !== null) {
@@ -991,12 +995,16 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
     const humanPanel = renderPlayerPanel(view, 'human');
     const boardCard = document.createElement('div');
     boardCard.className = 'board-card';
-    boardCard.appendChild(
-      renderBoardSvg(view, (node) => shell.callbacks.onNodeSelect(node), transition),
+    const { svg, startAnimation } = renderBoardSvg(
+      view,
+      (node) => shell.callbacks.onNodeSelect(node),
+      transition,
     );
+    boardCard.appendChild(svg);
     const machinePanel = renderPlayerPanel(view, 'machine');
 
     shell.arena.replaceChildren(humanPanel, boardCard, machinePanel);
+    startAnimation?.();
     shell.lastArena = {
       game: view.game,
       historyLength: view.history.length,

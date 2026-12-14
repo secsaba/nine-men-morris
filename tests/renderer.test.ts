@@ -942,9 +942,10 @@ describe('renderer (DOM)', () => {
       expect(root.querySelector('[data-node="1"] .stone-visual--animating')).not.toBeNull();
       expect(root.querySelector('[style]')).toBeNull();
 
-      // Finishing animation reveals destination stone and removes ghost
+      // Finishing animation reveals destination stone and removes animation layer cleanly
       animateCalls[0]?.mockAnim.onfinish?.();
       expect(root.querySelector('.moving-stone-ghost')).toBeNull();
+      expect(root.querySelector('.animation-layer')).toBeNull();
       expect(root.querySelector('[data-node="1"] .stone-visual--animating')).toBeNull();
 
       // 6. Forward fly move triggers distinct lift-and-glide WAAPI (~320ms, scale keyframe, flying class)
@@ -996,6 +997,7 @@ describe('renderer (DOM)', () => {
       expect(captureGhost?.querySelector('.stone-human')).not.toBeNull();
       captureGhost?.dispatchEvent(new Event('animationend'));
       expect(root.querySelector('.capture-ghost')).toBeNull();
+      expect(root.querySelector('.animation-layer')).toBeNull();
     } finally {
       Object.defineProperty(SVGElement.prototype, 'animate', {
         configurable: true,
@@ -1083,6 +1085,69 @@ describe('renderer (DOM)', () => {
         writable: true,
         value: originalMatchMedia,
       });
+      Object.defineProperty(SVGElement.prototype, 'animate', {
+        configurable: true,
+        writable: true,
+        value: originalAnimate,
+      });
+    }
+  });
+
+  it('degrades gracefully when Element.animate is unavailable without hiding the destination stone', () => {
+    const callbacks = makeCallbacks();
+    const originalAnimate = SVGElement.prototype.animate;
+
+    Object.defineProperty(SVGElement.prototype, 'animate', {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    });
+
+    try {
+      const beforeBoard = Array.from({ length: 24 }, () => null) as GameState['board'][number][];
+      beforeBoard[0] = 'human';
+      beforeBoard[2] = 'human';
+      beforeBoard[4] = 'human';
+      beforeBoard[8] = 'machine';
+      beforeBoard[10] = 'machine';
+      beforeBoard[12] = 'machine';
+      const beforeGame: GameState = {
+        ...createInitialState(),
+        board: beforeBoard,
+        phase: 'moving',
+        unplaced: { human: 0, machine: 0 },
+      };
+      renderApp(root, makeView({ game: beforeGame, history: [] }), callbacks);
+
+      const afterBoard = [...beforeBoard];
+      afterBoard[0] = null;
+      afterBoard[19] = 'human';
+      const afterGame: GameState = {
+        ...beforeGame,
+        board: afterBoard,
+        currentPlayer: 'machine',
+        lastMove: { player: 'human', action: 'fly', from: 0, to: 19, captured: null },
+      };
+      const hist1 = [
+        {
+          ply: 1,
+          player: 'human' as const,
+          action: 'fly' as const,
+          from: 0,
+          to: 19,
+          captured: null,
+          notation: 'a7–e4',
+        },
+      ];
+
+      expect(() =>
+        renderApp(root, makeView({ game: afterGame, history: hist1 }), callbacks),
+      ).not.toThrow();
+      expect(root.querySelector('.animation-layer')).toBeNull();
+      expect(root.querySelector('.moving-stone-ghost')).toBeNull();
+      expect(root.querySelector('[data-node="19"] .stone-visual')).not.toBeNull();
+      expect(root.querySelector('[data-node="19"] .stone-visual--animating')).toBeNull();
+    } finally {
       Object.defineProperty(SVGElement.prototype, 'animate', {
         configurable: true,
         writable: true,
