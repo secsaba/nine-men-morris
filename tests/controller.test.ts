@@ -560,4 +560,48 @@ describe('GameController interactions', () => {
     expect(restored.history).toEqual([]);
     controller.destroy();
   });
+
+  it('switches themes mid-game without resetting game state, selection, undo stack, or Machine timer', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      initialTheme: 'slate',
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    expect(views.at(-1)!.theme).toBe('slate');
+
+    // No-op when setting the same theme
+    const countBeforeNoOp = views.length;
+    controller.setTheme('slate');
+    expect(views).toHaveLength(countBeforeNoOp);
+
+    // Human places at node 0 -> Machine timer is pending
+    controller.selectNode(0);
+    const duringThinking = views.at(-1)!;
+    expect(duringThinking.isMachineThinking).toBe(true);
+    expect(duringThinking.canUndo).toBe(true);
+
+    // Switch theme while Machine is thinking
+    controller.setTheme('dark');
+    const afterThemeSwitch = views.at(-1)!;
+    expect(afterThemeSwitch.theme).toBe('dark');
+    expect(afterThemeSwitch.isMachineThinking).toBe(true);
+    expect(afterThemeSwitch.game).toBe(duringThinking.game);
+    expect(afterThemeSwitch.canUndo).toBe(true);
+
+    // Machine timer still completes normally with theme preserved
+    vi.advanceTimersByTime(100);
+    const afterMachineMove = views.at(-1)!;
+    expect(afterMachineMove.theme).toBe('dark');
+    expect(afterMachineMove.isMachineThinking).toBe(false);
+    expect(afterMachineMove.game.currentPlayer).toBe('human');
+    expect(afterMachineMove.history).toHaveLength(2);
+
+    // New game preserves selected theme
+    controller.newGame();
+    expect(views.at(-1)!.theme).toBe('dark');
+    controller.destroy();
+  });
 });

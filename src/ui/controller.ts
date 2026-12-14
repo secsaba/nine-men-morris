@@ -8,6 +8,7 @@ import {
 } from '../engine/rules';
 import type { Difficulty, GameState, HistoryEntry, Move, NodeId, Player } from '../engine/types';
 import type { ViewState } from './renderer';
+import { DEFAULT_THEME, type ThemeId } from './theme';
 
 interface UndoSnapshot {
   readonly game: GameState;
@@ -18,6 +19,7 @@ export interface ControllerOptions {
   readonly initialState?: GameState;
   readonly initialDifficulty?: Difficulty;
   readonly initialFirstPlayer?: Player;
+  readonly initialTheme?: ThemeId;
   readonly aiDelayMs?: number;
   readonly aiCaptureDelayMs?: number;
   readonly onRender: (view: ViewState) => void;
@@ -27,6 +29,7 @@ export class GameController {
   private game: GameState;
   private difficulty: Difficulty;
   private firstPlayer: Player;
+  private theme: ThemeId;
   private selectedNode: NodeId | null = null;
   private isMachineThinking = false;
   private history: readonly HistoryEntry[] = [];
@@ -41,6 +44,7 @@ export class GameController {
       options.initialFirstPlayer ?? options.initialState?.startingPlayer ?? 'human';
     this.game = options.initialState ?? createInitialState(this.firstPlayer);
     this.difficulty = options.initialDifficulty ?? 'medium';
+    this.theme = options.initialTheme ?? DEFAULT_THEME;
     this.aiDelayMs = options.aiDelayMs ?? 300;
     this.aiCaptureDelayMs = options.aiCaptureDelayMs ?? 360;
     this.onRender = options.onRender;
@@ -68,6 +72,7 @@ export class GameController {
       game: this.game,
       difficulty: this.difficulty,
       firstPlayer: this.firstPlayer,
+      theme: this.theme,
       selectedNode: this.selectedNode,
       legalDestinations,
       capturableNodes,
@@ -137,6 +142,14 @@ export class GameController {
       return;
     }
     this.firstPlayer = player;
+    this.emit();
+  }
+
+  public setTheme(theme: ThemeId): void {
+    if (this.theme === theme) {
+      return;
+    }
+    this.theme = theme;
     this.emit();
   }
 

@@ -31,11 +31,11 @@ src/ui/theme.ts (ThemeId, THEMES, resolveInitialTheme, applyTheme, saveTheme)
 
 ### Phase 1: Theme State, Persistence & Interactive Selector
 - [x] Task 1: Create theme module (`src/ui/theme.ts`) and unit tests (`tests/theme.test.ts`)
-- [ ] Task 2: Wire theme state into `GameController`, header `<select>` in `renderer.ts`, and `bootstrap()` in `main.ts` with tests
+- [x] Task 2: Wire theme state into `GameController`, header `<select>` in `renderer.ts`, and `bootstrap()` in `main.ts` with tests
 
 ### Checkpoint: Theme State & Controls Verified
-- [ ] All unit & DOM tests pass (`npm test`), typecheck passes (`npm run typecheck`)
-- [ ] Theme selection updates `data-theme` and `localStorage` without interrupting gameplay
+- [x] All unit & DOM tests pass (`npm test`), typecheck passes (`npm run typecheck`)
+- [x] Theme selection updates `data-theme` and `localStorage` without interrupting gameplay
 
 ### Phase 2: Visual Palettes, Accessibility & Closure
 - [ ] Task 3: Tokenize `src/styles/main.css`, implement all 4 WCAG AA theme palettes, dark-mode CSS fallback, and header selector styling

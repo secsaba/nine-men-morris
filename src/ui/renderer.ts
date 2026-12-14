@@ -10,11 +10,13 @@ import type {
   Player,
 } from '../engine/types';
 import { renderHistoryPanel } from './historyPanel';
+import { isThemeId, THEMES, type ThemeId } from './theme';
 
 export interface ViewState {
   readonly game: GameState;
   readonly difficulty: Difficulty;
   readonly firstPlayer: Player;
+  readonly theme: ThemeId;
   readonly selectedNode: NodeId | null;
   readonly legalDestinations: readonly NodeId[];
   readonly capturableNodes: readonly NodeId[];
@@ -27,6 +29,7 @@ export interface RendererCallbacks {
   readonly onNodeSelect: (node: NodeId) => void;
   readonly onDifficultyChange: (difficulty: Difficulty) => void;
   readonly onFirstPlayerChange: (player: Player) => void;
+  readonly onThemeChange: (theme: ThemeId) => void;
   readonly onUndo: () => void;
   readonly onNewGame: () => void;
 }
@@ -489,6 +492,7 @@ function renderBoardSvg(view: ViewState, onNodeSelect: (node: NodeId) => void): 
 interface AppShell {
   readonly diffButtons: ReadonlyMap<Difficulty, HTMLButtonElement>;
   readonly firstPlayerButtons: ReadonlyMap<Player, HTMLButtonElement>;
+  readonly themeSelect: HTMLSelectElement;
   readonly undoButton: HTMLButtonElement;
   readonly statusDot: HTMLSpanElement;
   readonly statusLabel: HTMLSpanElement;
@@ -601,6 +605,17 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     { id: 'hard', label: 'Hard' },
   ];
 
+  const themeSelect = document.createElement('select');
+  themeSelect.id = 'theme-select';
+  themeSelect.className = 'theme-select';
+  themeSelect.setAttribute('data-action', 'theme-select');
+  for (const themeOption of THEMES) {
+    const opt = document.createElement('option');
+    opt.value = themeOption.id;
+    opt.textContent = themeOption.label;
+    themeSelect.appendChild(opt);
+  }
+
   const undoButton = document.createElement('button');
   undoButton.type = 'button';
   undoButton.className = 'undo-btn';
@@ -614,6 +629,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   const shell: AppShell = {
     diffButtons,
     firstPlayerButtons,
+    themeSelect,
     undoButton,
     statusDot: document.createElement('span'),
     statusLabel: document.createElement('span'),
@@ -626,6 +642,11 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     pendingNodeFocus: null,
   };
 
+  themeSelect.addEventListener('change', () => {
+    if (isThemeId(themeSelect.value)) {
+      shell.callbacks.onThemeChange(themeSelect.value);
+    }
+  });
   undoButton.addEventListener('click', () => shell.callbacks.onUndo());
 
   for (const level of levels) {
@@ -666,6 +687,14 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     firstPlayerGroup.appendChild(btn);
   }
 
+  const themeGroup = document.createElement('div');
+  themeGroup.className = 'theme-group';
+  const themeLabel = document.createElement('label');
+  themeLabel.className = 'control-label';
+  themeLabel.htmlFor = 'theme-select';
+  themeLabel.textContent = 'Theme';
+  themeGroup.append(themeLabel, themeSelect);
+
   const newGameBtn = document.createElement('button');
   newGameBtn.type = 'button';
   newGameBtn.className = 'new-game-btn';
@@ -673,7 +702,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   newGameBtn.setAttribute('data-action', 'new-game');
   newGameBtn.addEventListener('click', () => shell.callbacks.onNewGame());
 
-  controls.append(diffGroup, firstPlayerGroup, undoButton, newGameBtn);
+  controls.append(diffGroup, firstPlayerGroup, themeGroup, undoButton, newGameBtn);
   topBar.append(titleGroup, controls);
 
   // Persistent aria-live status banner
@@ -722,6 +751,7 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   for (const [id, btn] of shell.firstPlayerButtons) {
     btn.setAttribute('aria-pressed', String(view.firstPlayer === id));
   }
+  shell.themeSelect.value = view.theme;
   shell.undoButton.disabled = !view.canUndo;
 
   // Update persistent aria-live status banner in place

@@ -31,13 +31,13 @@ Plan: `tasks/plan.md`
 **Description:** Add `theme: ThemeId` to `ViewState`, `initialTheme` and `setTheme(theme)` to `GameController`, and `onThemeChange` plus a compact labeled `Theme` `<select id="theme-select" data-action="theme-select">` to `mountShell()` / `renderApp()` in `src/ui/renderer.ts`. Wire `resolveInitialTheme()`, `applyTheme()`, and `saveTheme()` in `src/main.ts`. Add unit and DOM tests in `tests/controller.test.ts` and `tests/renderer.test.ts`.
 
 **Acceptance criteria:**
-- [ ] Header renders a labeled `Theme` `<select>` with all 4 options (`Warm Stone`, `Dark`, `Classic Wood`, `Slate`) synchronized to `view.theme`, and changing it invokes `onThemeChange(theme)`
-- [ ] `controller.setTheme()` updates `view.theme` mid-game (including during active selection, pending capture, Machine thinking, and gameOver) without altering `GameState`, `selectedNode`, `undoStack`, or `pendingTimer`
-- [ ] `bootstrap()` initializes and applies the resolved theme to `document.documentElement`, persists subsequent changes to `localStorage`, and theme changes do not trigger stale board focus restoration
+- [x] Header renders a labeled `Theme` `<select>` with all 4 options (`Warm Stone`, `Dark`, `Classic Wood`, `Slate`) synchronized to `view.theme`, and changing it invokes `onThemeChange(theme)`
+- [x] `controller.setTheme()` updates `view.theme` mid-game (including during active selection, pending capture, Machine thinking, and gameOver) without altering `GameState`, `selectedNode`, `undoStack`, or `pendingTimer`
+- [x] `bootstrap()` initializes and applies the resolved theme to `document.documentElement`, persists subsequent changes to `localStorage`, and theme changes do not trigger stale board focus restoration
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/controller.test.ts tests/renderer.test.ts tests/theme.test.ts`
-- [ ] Typecheck passes: `npm run typecheck`
+- [x] Tests pass: `npx vitest run tests/controller.test.ts tests/renderer.test.ts tests/theme.test.ts`
+- [x] Typecheck passes: `npm run typecheck`
 
 **Dependencies:** Task 1
 
@@ -53,9 +53,9 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: After Tasks 1–2
-- [ ] All tests pass (`npm test`)
-- [ ] Typecheck and lint pass (`npm run typecheck && npm run lint`)
-- [ ] `src/engine/` has zero modifications
+- [x] All tests pass (`npm test`)
+- [x] Typecheck and lint pass (`npm run typecheck && npm run lint`)
+- [x] `src/engine/` has zero modifications
 
 ---
 

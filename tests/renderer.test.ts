@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialState } from '../src/engine/rules';
 import type { GameState } from '../src/engine/types';
 import { bootstrap } from '../src/main';
+import { THEME_STORAGE_KEY } from '../src/ui/theme';
 import { renderApp, type RendererCallbacks, type ViewState } from '../src/ui/renderer';
 
 function makeView(overrides: Partial<ViewState> = {}): ViewState {
@@ -10,6 +11,7 @@ function makeView(overrides: Partial<ViewState> = {}): ViewState {
     game: createInitialState(),
     difficulty: 'medium',
     firstPlayer: 'human',
+    theme: 'warm-stone',
     selectedNode: null,
     legalDestinations: [],
     capturableNodes: [],
@@ -25,6 +27,7 @@ function makeCallbacks(overrides: Partial<RendererCallbacks> = {}): RendererCall
     onNodeSelect: vi.fn(),
     onDifficultyChange: vi.fn(),
     onFirstPlayerChange: vi.fn(),
+    onThemeChange: vi.fn(),
     onUndo: vi.fn(),
     onNewGame: vi.fn(),
     ...overrides,
@@ -468,6 +471,66 @@ describe('renderer (DOM)', () => {
     expect(root.querySelectorAll('.history-row')).toHaveLength(1);
     expect(undoBtn?.disabled).toBe(true);
 
+    controller?.destroy();
+  });
+
+  it('renders the labeled Theme select with all 4 themes, invokes onThemeChange, and preserves focus', () => {
+    const callbacks = makeCallbacks();
+    renderApp(root, makeView({ theme: 'classic-wood' }), callbacks);
+
+    const label = root.querySelector<HTMLLabelElement>('label[for="theme-select"]');
+    const select = root.querySelector<HTMLSelectElement>('[data-action="theme-select"]');
+    expect(label?.textContent).toBe('Theme');
+    expect(select).not.toBeNull();
+    expect(select?.id).toBe('theme-select');
+    expect(Array.from(select!.options).map((o) => o.value)).toEqual([
+      'warm-stone',
+      'dark',
+      'classic-wood',
+      'slate',
+    ]);
+    expect(Array.from(select!.options).map((o) => o.textContent)).toEqual([
+      'Warm Stone',
+      'Dark',
+      'Classic Wood',
+      'Slate',
+    ]);
+    expect(select?.value).toBe('classic-wood');
+
+    // Focus board node first, then move focus to theme select and change theme
+    const node0 = root.querySelector<SVGElement>('[data-node="0"]');
+    node0?.focus();
+    select?.focus();
+    select!.value = 'dark';
+    select?.dispatchEvent(new Event('change'));
+    expect(callbacks.onThemeChange).toHaveBeenCalledWith('dark');
+
+    // Re-rendering with the new theme must not steal focus back to the board
+    renderApp(root, makeView({ theme: 'dark' }), callbacks);
+    expect(select?.value).toBe('dark');
+    expect(document.activeElement).toBe(select);
+  });
+
+  it('applies resolved initial theme and persists theme changes through bootstrap()', () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'slate');
+    document.documentElement.removeAttribute('data-theme');
+
+    const controller = bootstrap(root);
+    expect(controller).not.toBeNull();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('slate');
+
+    const select = root.querySelector<HTMLSelectElement>('[data-action="theme-select"]');
+    expect(select?.value).toBe('slate');
+
+    select!.value = 'dark';
+    select?.dispatchEvent(new Event('change'));
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(controller?.getViewState().theme).toBe('dark');
+
+    window.localStorage.removeItem(THEME_STORAGE_KEY);
+    document.documentElement.removeAttribute('data-theme');
     controller?.destroy();
   });
 });
