@@ -1,104 +1,104 @@
-# Tasks: Board Themes & Dark Mode
+# Tasks: Piece Slide / Fly Animations & Mill Highlights
 
-Source spec: `spec/SPEC-board-themes.md`
+Source spec: `spec/SPEC-animations-mill-highlights.md`
 Plan: `tasks/plan.md`
 
-## Task 1: Create theme module with resolution, persistence, and unit tests
+## Task 1: Add pure `getMillsAtNode` helper and unit tests
 
-**Description:** Create `src/ui/theme.ts` defining `ThemeId` (`'warm-stone' | 'dark' | 'classic-wood' | 'slate'`), `THEMES` ordered metadata, `DEFAULT_THEME`, `THEME_STORAGE_KEY` (`'nine-men-morris:theme'`), `isThemeId()`, `resolveInitialTheme()`, `applyTheme()`, and `saveTheme()`. Guard all `localStorage` and `window.matchMedia` access safely. Add thorough unit tests in `tests/theme.test.ts`.
+**Description:** Export `getMillsAtNode(board: readonly Cell[], node: NodeId, player: Player): readonly Mill[]` in `src/engine/rules.ts` returning all completed `Mill` tuples containing `node` occupied by `player`, and delegate `isInMill()` to it. Add unit tests in `tests/rules.test.ts` covering single mills, double mills, non-mill nodes, empty/opponent-occupied nodes, and invalid node indices.
 
 **Acceptance criteria:**
-- [x] `resolveInitialTheme()` returns a valid stored theme from `localStorage` when present, falls back to `'dark'` when `prefers-color-scheme: dark` matches with no saved value, and defaults to `'warm-stone'` otherwise
-- [x] Invalid/corrupted `localStorage` values are ignored safely, and throwing `localStorage` getters/setters never crash `resolveInitialTheme()` or `saveTheme()`
-- [x] `applyTheme(theme, target)` sets `data-theme` on `target ?? document.documentElement`
+- [ ] `getMillsAtNode` returns `[]` for invalid nodes, empty nodes, opponent nodes, and non-mill nodes
+- [ ] `getMillsAtNode` returns 1 `Mill` for a single mill and 2 `Mill` tuples for a double mill, without mutating `board`
+- [ ] `isInMill` preserves identical behavior and `src/engine/` stays ≥ 90% line/branch coverage
 
 **Verification:**
-- [x] Tests pass: `npx vitest run tests/theme.test.ts`
-- [x] Typecheck passes: `npm run typecheck`
+- [ ] Tests pass: `npx vitest run tests/rules.test.ts`
+- [ ] Typecheck passes: `npm run typecheck`
 
 **Dependencies:** None
 
 **Files likely touched:**
-- `src/ui/theme.ts`
-- `tests/theme.test.ts`
+- `src/engine/rules.ts`
+- `tests/rules.test.ts`
 
 **Estimated scope:** Small (2 files)
 
 ---
 
-## Task 2: Wire theme state into controller, header `<select>`, and app bootstrap
+## Task 2: Render newly formed mill highlights, theme tokens, legend item, and DOM tests
 
-**Description:** Add `theme: ThemeId` to `ViewState`, `initialTheme` and `setTheme(theme)` to `GameController`, and `onThemeChange` plus a compact labeled `Theme` `<select id="theme-select" data-action="theme-select">` to `mountShell()` / `renderApp()` in `src/ui/renderer.ts`. Wire `resolveInitialTheme()`, `applyTheme()`, and `saveTheme()` in `src/main.ts`. Add unit and DOM tests in `tests/controller.test.ts` and `tests/renderer.test.ts`.
+**Description:** In `src/ui/renderer.ts`, compute `formedMills` from `game.lastMove` via `getMillsAtNode(game.board, lastMove.to, lastMove.player)` and render a glowing SVG mill-line group (`.mill-highlight-glow` + `.mill-highlight-line` from `mill[0]` to `mill[2]`) beneath stones plus `.mill-stone-halo` rings on participating intersections (handling single and double mills). Add a **Formed mill** legend item (`legend-swatch--mill`) in `mountShell()`. In `src/styles/main.css`, add `--accent-mill` and `--accent-mill-glow` across all 4 themes (`warm-stone`, `dark`, `classic-wood`, `slate`) and the `@media (prefers-color-scheme: dark)` fallback, plus mill highlight & reduced-motion static styles. Add DOM tests in `tests/renderer.test.ts`.
 
 **Acceptance criteria:**
-- [x] Header renders a labeled `Theme` `<select>` with all 4 options (`Warm Stone`, `Dark`, `Classic Wood`, `Slate`) synchronized to `view.theme`, and changing it invokes `onThemeChange(theme)`
-- [x] `controller.setTheme()` updates `view.theme` mid-game (including during active selection, pending capture, Machine thinking, and gameOver) without altering `GameState`, `selectedNode`, `undoStack`, or `pendingTimer`
-- [x] `bootstrap()` initializes and applies the resolved theme to `document.documentElement`, persists subsequent changes to `localStorage`, and theme changes do not trigger stale board focus restoration
+- [ ] Forming a single mill renders 1 glowing mill line pair and 3 stone halos; forming a double mill renders 2 mill line pairs and 5 stone halos; non-mill moves, Undo, and New Game clear the highlight
+- [ ] Mill highlights remain visible during `pendingCapture` and immediately after the follow-up capture until the next non-mill move, and the footer legend includes a **Formed mill** item
+- [ ] All 4 themes and the dark-mode fallback define `--accent-mill` / `--accent-mill-glow` with ≥ 3:1 contrast against `--bg-board`, and `prefers-reduced-motion: reduce` disables pulse keyframes while keeping static mill highlights visible
 
 **Verification:**
-- [x] Tests pass: `npx vitest run tests/controller.test.ts tests/renderer.test.ts tests/theme.test.ts`
-- [x] Typecheck passes: `npm run typecheck`
+- [ ] Tests pass: `npx vitest run tests/renderer.test.ts tests/rules.test.ts`
+- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** Task 1
 
 **Files likely touched:**
-- `src/ui/controller.ts`
 - `src/ui/renderer.ts`
-- `src/main.ts`
-- `tests/controller.test.ts`
+- `src/styles/main.css`
 - `tests/renderer.test.ts`
 
-**Estimated scope:** Medium (5 files)
+**Estimated scope:** Medium (3 files)
 
 ---
 
 ## Checkpoint: After Tasks 1–2
-- [x] All tests pass (`npm test`)
-- [x] Typecheck and lint pass (`npm run typecheck && npm run lint`)
-- [x] `src/engine/` has zero modifications
+- [ ] All tests pass (`npm test`)
+- [ ] Typecheck and lint pass (`npm run typecheck && npm run lint`)
+- [ ] Newly formed single and double mills render and clear accurately
 
 ---
 
-## Task 3: Tokenize CSS and implement all 4 WCAG AA theme palettes and selector styles
+## Task 3: Implement CSP-safe Slide, Fly, Place, and Capture animations with DOM tests
 
-**Description:** Refactor `src/styles/main.css` to eliminate remaining hardcoded color literals (`#faf7f0`, `#fff` on active buttons/hovers/turn-badges, light-biased inset/drop shadows, and undefined `--radius-lg`/`--radius-sm`/`--shadow-soft` references), define complete token sets and `color-scheme` for `:root` / `[data-theme='warm-stone']`, `[data-theme='dark']`, `[data-theme='classic-wood']`, and `[data-theme='slate']`, add a CSP-safe `@media (prefers-color-scheme: dark)` fallback on `:root:not([data-theme])`, and style `.theme-group` / `.theme-select` with `:focus-visible` support for desktop and mobile.
+**Description:** In `src/ui/renderer.ts`, track `historyLength` on `AppShell.lastArena` and implement `detectMoveTransition()` so animations fire only on genuine forward moves (`place`, `slide`, `fly`, `capture`) and never on selection, `isMachineThinking`, theme/control changes, Undo, or New Game. Wrap each stone + shine in `<g class="stone-visual">` and add a top-level `<g class="animation-layer" aria-hidden="true">` for moving stones (WAAPI `Element.animate` glide ~220ms for Slide; lift-and-glide ~320ms with mid-flight scale + elevated shadow for Fly) and capture fade-out ghosts (~220ms CSS animation). Guard `Element.animate` and `window.matchMedia('(prefers-reduced-motion: reduce)')` so headless environments and reduced-motion users degrade cleanly without inline `style=` attributes. Add CSS keyframes and reduced-motion rules in `src/styles/main.css` and comprehensive DOM tests in `tests/renderer.test.ts`.
 
 **Acceptance criteria:**
-- [x] All 4 themes define complete, distinct palettes with `color-scheme` and WCAG AA contrast (≥ 4.5:1 text, ≥ 3:1 UI controls, board lines, stones, focus rings, and legal/capture/machine-move highlights)
-- [x] Zero hardcoded `#fff` or light-only literals leak into Dark mode; `:root:not([data-theme])` respects `prefers-color-scheme: dark` without any inline script
-- [x] `.theme-group` and `.theme-select` match existing header pill styling, show a clear `:focus-visible` ring, and wrap cleanly on mobile viewports
+- [ ] Forward `place`, `move` (slide), `fly`, and `capture` transitions (for both Human and Machine) trigger the corresponding CSS/WAAPI animation with zero inline `style=` attributes
+- [ ] Selection changes, `isMachineThinking` toggles, theme/difficulty/first-player changes, Undo, and New Game do not trigger move animations, and keyboard Tab order / focus restoration are unaffected
+- [ ] With `prefers-reduced-motion: reduce` or missing `Element.animate`, motion animations are skipped cleanly and destination stones remain immediately visible
 
 **Verification:**
-- [x] Lint & build succeed: `npm run lint && npm run build`
-- [x] Manual / visual check: verify all 4 themes and contrast on desktop and mobile widths via `npm run dev` / `npm run preview`
+- [ ] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts`
+- [ ] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
 
 **Dependencies:** Task 2
 
 **Files likely touched:**
+- `src/ui/renderer.ts`
 - `src/styles/main.css`
+- `tests/renderer.test.ts`
 
-**Estimated scope:** Small (1 file)
+**Estimated scope:** Medium (3 files)
 
 ---
 
 ## Task 4: Fold changes into `SPEC.md`, close delta spec, update backlog, and run final checks
 
-**Description:** Fold the shipped Board Themes & Dark Mode feature into `SPEC.md` (updating visuals/controls description and Project Structure), change `spec/SPEC-board-themes.md` header to `Status: implemented`, check off **Board Themes & Dark Mode** in `spec/BACKLOG.md` with a link to `spec/SPEC-board-themes.md`, and run the full verification suite.
+**Description:** Update `SPEC.md` to document piece slide/fly/place/capture animations and newly formed mill highlights, set `spec/SPEC-animations-mill-highlights.md` header to `Status: implemented`, check off **Piece Slide / Fly Animations & Mill Highlights** in `spec/BACKLOG.md` with a link to `spec/SPEC-animations-mill-highlights.md`, and run the full verification suite.
 
 **Acceptance criteria:**
-- [x] `SPEC.md` accurately documents the 4 themes, persistence, `prefers-color-scheme` default, and `src/ui/theme.ts` / `tests/theme.test.ts`
-- [x] `spec/SPEC-board-themes.md` has `Status: implemented` and `spec/BACKLOG.md` checks off **Board Themes & Dark Mode** linking to it
-- [x] Full suite passes with ≥ 90% coverage on `src/engine/`, zero changes to `src/engine/` or `vite.config.ts` CSP
+- [ ] `SPEC.md` reflects the shipped piece animations and mill highlights
+- [ ] `spec/SPEC-animations-mill-highlights.md` has `Status: implemented` and `spec/BACKLOG.md` checks off the item linking to it
+- [ ] Full suite passes with ≥ 90% line/branch coverage on `src/engine/`, unchanged `vite.config.ts` CSP, and zero runtime dependencies
 
 **Verification:**
-- [x] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
-- [x] Diff check: `git status` and `git diff --stat` confirm only expected files changed
+- [ ] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
+- [ ] Diff check: `git status` and `git diff --stat` confirm only expected files changed
 
 **Dependencies:** Task 3
 
 **Files likely touched:**
 - `SPEC.md`
-- `spec/SPEC-board-themes.md`
+- `spec/SPEC-animations-mill-highlights.md`
 - `spec/BACKLOG.md`
 
 **Estimated scope:** Small (3 files)
@@ -106,6 +106,7 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: Complete
-- [x] All acceptance criteria in `spec/SPEC-board-themes.md` satisfied
-- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` all pass
-- [x] Ready for human review
+- [ ] All acceptance criteria in `spec/SPEC-animations-mill-highlights.md` satisfied
+- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` all pass
+- [ ] Visual check across themes and `prefers-reduced-motion: reduce`
+- [ ] Ready for human review
