@@ -6,10 +6,39 @@ import {
   getCapturableNodes,
   getLegalDestinations,
 } from '../engine/rules';
-import type { Difficulty, GameState, HistoryEntry, Move, NodeId, Player } from '../engine/types';
+import type {
+  Difficulty,
+  GameResult,
+  GameState,
+  HistoryEntry,
+  LastMove,
+  Move,
+  NodeId,
+  Player,
+} from '../engine/types';
 import type { ViewState } from './renderer';
 import { createNoopSoundPlayer, type SoundEffect, type SoundPlayer } from './sound';
 import { DEFAULT_THEME, type ThemeId } from './theme';
+
+function getPrimaryMoveSound(move: Move, action: LastMove['action']): SoundEffect {
+  if (move.type === 'capture') {
+    return 'capture';
+  }
+  if (action === 'place') {
+    return 'place';
+  }
+  if (action === 'fly') {
+    return 'fly';
+  }
+  return 'slide';
+}
+
+function getOutcomeSound(result: NonNullable<GameResult>): SoundEffect {
+  if (result.kind === 'draw') {
+    return 'draw';
+  }
+  return result.winner === 'human' ? 'win' : 'loss';
+}
 
 interface UndoSnapshot {
   readonly game: GameState;
@@ -300,30 +329,14 @@ export class GameController {
       return;
     }
 
-    let primary: SoundEffect;
-    if (move.type === 'capture') {
-      primary = 'capture';
-    } else if (last.action === 'place') {
-      primary = 'place';
-    } else if (last.action === 'fly') {
-      primary = 'fly';
-    } else {
-      primary = 'slide';
-    }
-    this.soundPlayer.play(primary, 0);
+    this.soundPlayer.play(getPrimaryMoveSound(move, last.action), 0);
 
     if (nextGame.pendingCapture) {
       this.soundPlayer.play('mill', 0.06);
     }
 
     if (nextGame.phase === 'gameOver' && nextGame.result !== null) {
-      const outcome: SoundEffect =
-        nextGame.result.kind === 'draw'
-          ? 'draw'
-          : nextGame.result.winner === 'human'
-            ? 'win'
-            : 'loss';
-      this.soundPlayer.play(outcome, 0.12);
+      this.soundPlayer.play(getOutcomeSound(nextGame.result), 0.12);
     }
   }
 

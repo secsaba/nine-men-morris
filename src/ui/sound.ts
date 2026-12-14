@@ -154,6 +154,44 @@ function scheduleNoiseBurst(
   source.stop(startTime + duration + 0.005);
 }
 
+function scheduleArpeggio(
+  ctx: AudioContext,
+  destination: AudioNode,
+  options: {
+    readonly notes: readonly number[];
+    readonly startTime: number;
+    readonly stepSec: number;
+    readonly duration: number;
+    readonly finalDuration?: number;
+    readonly finalType?: OscillatorType;
+    readonly peakGain: number;
+    readonly attackSec: number;
+  },
+): void {
+  const {
+    notes,
+    startTime,
+    stepSec,
+    duration,
+    finalDuration = duration,
+    finalType = 'sine',
+    peakGain,
+    attackSec,
+  } = options;
+  const lastIndex = notes.length - 1;
+  notes.forEach((freq, idx) => {
+    const isLast = idx === lastIndex;
+    scheduleTone(ctx, destination, {
+      type: isLast ? finalType : 'sine',
+      startTime: startTime + idx * stepSec,
+      duration: isLast ? finalDuration : duration,
+      startFreq: freq,
+      peakGain,
+      attackSec,
+    });
+  });
+}
+
 function synthesizeEffect(
   ctx: AudioContext,
   destination: AudioNode,
@@ -260,64 +298,55 @@ function synthesizeEffect(
 
     case 'mill': {
       // Warm ascending 3-note chime (C5, E5, G5)
-      const notes = [523.25, 659.25, 783.99];
-      notes.forEach((freq, idx) => {
-        scheduleTone(ctx, destination, {
-          type: 'sine',
-          startTime: startTime + idx * 0.055,
-          duration: 0.22,
-          startFreq: freq,
-          peakGain: 0.14,
-          attackSec: 0.01,
-        });
+      scheduleArpeggio(ctx, destination, {
+        notes: [523.25, 659.25, 783.99],
+        startTime,
+        stepSec: 0.055,
+        duration: 0.22,
+        peakGain: 0.14,
+        attackSec: 0.01,
       });
       return;
     }
 
     case 'win': {
       // Brief uplifting major cadence (C5, E5, G5, C6)
-      const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((freq, idx) => {
-        scheduleTone(ctx, destination, {
-          type: idx === notes.length - 1 ? 'triangle' : 'sine',
-          startTime: startTime + idx * 0.075,
-          duration: idx === notes.length - 1 ? 0.3 : 0.18,
-          startFreq: freq,
-          peakGain: 0.15,
-          attackSec: 0.012,
-        });
+      scheduleArpeggio(ctx, destination, {
+        notes: [523.25, 659.25, 783.99, 1046.5],
+        startTime,
+        stepSec: 0.075,
+        duration: 0.18,
+        finalDuration: 0.3,
+        finalType: 'triangle',
+        peakGain: 0.15,
+        attackSec: 0.012,
       });
       return;
     }
 
     case 'loss': {
       // Gentle descending cadence (G4, E4, C4)
-      const notes = [392.0, 329.63, 261.63];
-      notes.forEach((freq, idx) => {
-        scheduleTone(ctx, destination, {
-          type: 'sine',
-          startTime: startTime + idx * 0.095,
-          duration: idx === notes.length - 1 ? 0.28 : 0.18,
-          startFreq: freq,
-          peakGain: 0.14,
-          attackSec: 0.012,
-        });
+      scheduleArpeggio(ctx, destination, {
+        notes: [392.0, 329.63, 261.63],
+        startTime,
+        stepSec: 0.095,
+        duration: 0.18,
+        finalDuration: 0.28,
+        peakGain: 0.14,
+        attackSec: 0.012,
       });
       return;
     }
 
     case 'draw': {
       // Neutral resolved two-note cadence (D4, A4)
-      const notes = [293.66, 440.0];
-      notes.forEach((freq, idx) => {
-        scheduleTone(ctx, destination, {
-          type: 'sine',
-          startTime: startTime + idx * 0.08,
-          duration: 0.24,
-          startFreq: freq,
-          peakGain: 0.13,
-          attackSec: 0.012,
-        });
+      scheduleArpeggio(ctx, destination, {
+        notes: [293.66, 440.0],
+        startTime,
+        stepSec: 0.08,
+        duration: 0.24,
+        peakGain: 0.13,
+        attackSec: 0.012,
       });
       return;
     }
@@ -372,6 +401,29 @@ export function createSoundPlayer(options: SoundPlayerOptions = {}): SoundPlayer
     }
   }
 
+  function resumeSuspended(ctx: AudioContext, onRunning?: () => void): void {
+    if (ctx.state !== 'suspended' || typeof ctx.resume !== 'function') {
+      return;
+    }
+    try {
+      const pending = ctx.resume();
+      if (!pending || typeof pending.then !== 'function') {
+        return;
+      }
+      pending
+        .then(() => {
+          if (onRunning && !muted && audioCtx === ctx && ctx.state === 'running') {
+            onRunning();
+          }
+        })
+        .catch(() => {
+          // Ignore autoplay policy rejections
+        });
+    } catch {
+      // Ignore Web Audio resume errors
+    }
+  }
+
   return {
     play(effect: SoundEffect, delaySec = 0): void {
       if (muted) {
@@ -386,24 +438,7 @@ export function createSoundPlayer(options: SoundPlayerOptions = {}): SoundPlayer
         runSynthesize(ctx, output, effect, delaySec);
         return;
       }
-      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-        try {
-          const result = ctx.resume();
-          if (result && typeof result.then === 'function') {
-            result
-              .then(() => {
-                if (!muted && audioCtx === ctx && ctx.state === 'running') {
-                  runSynthesize(ctx, output, effect, delaySec);
-                }
-              })
-              .catch(() => {
-                // Ignore autoplay policy rejections; drop queued cue cleanly
-              });
-          }
-        } catch {
-          // Ignore Web Audio resume errors
-        }
-      }
+      resumeSuspended(ctx, () => runSynthesize(ctx, output, effect, delaySec));
     },
 
     isMuted(): boolean {
@@ -419,17 +454,8 @@ export function createSoundPlayer(options: SoundPlayerOptions = {}): SoundPlayer
         return;
       }
       const rig = ensureContext();
-      if (rig !== null && rig.ctx.state === 'suspended' && typeof rig.ctx.resume === 'function') {
-        try {
-          const result = rig.ctx.resume();
-          if (result && typeof result.catch === 'function') {
-            result.catch(() => {
-              // Ignore autoplay policy rejections
-            });
-          }
-        } catch {
-          // Ignore Web Audio resume errors
-        }
+      if (rig !== null) {
+        resumeSuspended(rig.ctx);
       }
     },
 
