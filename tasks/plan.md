@@ -1,67 +1,66 @@
-# Implementation Plan: Piece Slide / Fly Animations & Mill Highlights
+# Implementation Plan: Sound Effects
 
-Source spec: `spec/SPEC-animations-mill-highlights.md`
+Source spec: [`spec/SPEC-sound-effects.md`](../spec/SPEC-sound-effects.md)
 
 ## Overview
 
-Add smooth, CSP-safe SVG piece motion animations (Slide, Fly with lift-and-glide, Placement pop-in, and Capture fade-out) and glowing newly formed **Mill Highlights** across all four themes in Nine Men's Morris. All animations are non-blocking, trigger only on genuine forward moves, preserve keyboard Tab order and focus restoration, and respect `prefers-reduced-motion: reduce`.
+Add zero-dependency, CSP-safe synthesized Web Audio sound effects (`place`, `slide`, `fly`, `capture`, `mill`, `win`, `loss`, `draw`) and a persistent, keyboard-accessible mute toggle to **Nine Men's Morris**. Audio synthesis and `localStorage` persistence live in a dedicated `src/ui/sound.ts` module, `GameController` triggers cues on genuine forward moves for both Human and Machine, and `renderer.ts` / `main.ts` expose the header mute button without touching `src/engine/` or re-rendering the board arena on toggle.
 
 ## Architecture Decisions
 
-- **Pure engine mill lookup (`src/engine/rules.ts`)**: Add `getMillsAtNode(board, node, player): readonly Mill[]` and have `isInMill` delegate to it. This keeps `src/engine/` 100% pure, immutable, and DOM-free while supporting both single and double mills cleanly.
-- **Forward-move transition detection in the renderer (`src/ui/renderer.ts`)**: Keep `GameState` and `GameController` free of UI animation flags. Instead, compare `(prevGame, prevHistoryLength)` against `(nextGame, nextHistoryLength)` in `AppShell` via a dedicated helper `detectMoveTransition()`:
-  - `nextHistoryLength === prevHistoryLength + 1` with `lastMove.captured === null` → `place` / `slide` / `fly`.
-  - `prevGame.pendingCapture && !nextGame.pendingCapture && nextHistoryLength === prevHistoryLength` with `lastMove.captured !== null` → `capture`.
-  - Everything else (initial render, selection, `isMachineThinking`, theme/difficulty/firstPlayer change, Undo, New Game) → `null` (no animation replay).
-- **CSP-safe SVG animation architecture (`style-src 'self'`)**: Never set inline `style=` attributes.
-  - Fixed-position animations (placement pop-in, capture fade-out, mill glow pulse) use CSS classes and `@keyframes` in `src/styles/main.css`.
-  - Dynamic coordinate transitions (Slide ~220ms, Fly ~320ms with mid-flight scale-up and elevated shadow) use the Web Animations API (`Element.animate(...)`) on a transient stone clone inside a top-level `<g class="animation-layer" aria-hidden="true">`, guarded by `typeof el.animate === 'function'` and `!prefersReducedMotion()`. Because the animated stone lives in the top layer, flying stones pass cleanly *above* other stones without altering the DOM order or keyboard `tabindex` of the 24 `.node-group` elements.
-- **Theme-tokenized mill highlights**: Add `--accent-mill` and `--accent-mill-glow` across all 4 themes (`warm-stone`, `dark`, `classic-wood`, `slate`) plus the `@media (prefers-color-scheme: dark)` pre-bootstrap fallback, and add a **Formed mill** legend swatch. Under `prefers-reduced-motion: reduce`, piece motion and pulse keyframes are disabled while static mill highlights remain visible.
+- **Pure Web Audio synthesis in `src/ui/sound.ts`**: All 8 cues are generated using oscillators, biquad filters, noise buffers, and gain envelopes (`AudioContext` / `webkitAudioContext`) with peak gain ≤ `0.25` and zero external audio files or runtime npm dependencies.
+- **Web Audio timeline offsets (`delaySec`) instead of `setTimeout`**: Layering the `mill` chime (~`0.06s`) and `win`/`loss`/`draw` cadences (~`0.12s`) directly on `AudioContext.currentTime + delaySec` yields sample-accurate timing and avoids dangling JS timers on `Undo`, `New Game`, `destroy()`, or fake-timer unit tests.
+- **Lazy, autoplay-safe `AudioContext` lifecycle**: Never construct `AudioContext` on module import or page load. Instantiate lazily on the first unmuted `play(...)` or `unlock()`, call `ctx.resume()` when `state === 'suspended'`, and swallow rejected promises or missing-API errors so Machine-first turns and headless/Node/`happy-dom` environments never throw.
+- **Dependency-injected `SoundPlayer` in `GameController`**: Injecting `soundPlayer?: SoundPlayer` (defaulting to a no-op player) keeps `GameController` tests deterministic and fast without requiring Web Audio mocks in every controller test, while `tests/sound.test.ts` thoroughly exercises synthesis with a fake `AudioContext` factory.
+- **In-place header mute button**: `isMuted` is excluded from `isSameArena(...)` so toggling mute updates `aria-pressed`, `aria-label`, icon, and text in place without rebuilding the SVG board or losing keyboard focus.
+- **Consistent preference storage**: Persist mute state under `nine-men-morris:sound-muted` (`'true'` | `'false'`), defaulting to unmuted (`false`), mirroring `src/ui/theme.ts`.
 
 ## Dependency Graph
 
 ```text
-src/engine/rules.ts (getMillsAtNode)
-       │
-       ├── Mill Highlights (src/ui/renderer.ts + src/styles/main.css + tests/renderer.test.ts)
-       │        (mill glow lines, stone halos, 4-theme tokens, legend item, reduced-motion static)
-       │
-       └── Piece Motion Animations (src/ui/renderer.ts + src/styles/main.css + tests/renderer.test.ts)
-                (detectMoveTransition, animation-layer, WAAPI slide/fly, CSS place/capture, reduced-motion)
-       │
-       └── Spec closure & backlog update (SPEC.md, spec/SPEC-animations-mill-highlights.md, spec/BACKLOG.md)
+src/ui/sound.ts (Web Audio synthesis, SoundPlayer, localStorage persistence)
+    │
+    ├──► tests/sound.test.ts (synthesis, mute gating, persistence, fallback guards)
+    │
+    └──► src/ui/controller.ts (isMuted state, toggleMute, forward-move sound triggers)
+             │
+             ├──► tests/controller.test.ts (Human/Machine move cues, mill/gameOver, silence on undo/select)
+             │
+             └──► src/ui/renderer.ts + src/styles/main.css + src/main.ts (mute button, theme styling, bootstrap)
+                      │
+                      └──► tests/renderer.test.ts (DOM toggle, a11y, focus stability, bootstrap persistence)
 ```
 
 ## Task List
 
-### Phase 1: Engine Mill Lookup & Mill Highlights
-- [x] Task 1: Add pure `getMillsAtNode` helper in `src/engine/rules.ts` and unit tests in `tests/rules.test.ts`
-- [x] Task 2: Render newly formed mill highlights, add 4-theme mill tokens + legend item, and add DOM tests
+### Phase 1: Sound Engine & Controller Integration
+- [ ] Task 1: Create Web Audio synthesizer and mute persistence module (`src/ui/sound.ts`) with unit tests (`tests/sound.test.ts`)
+- [ ] Task 2: Integrate sound triggers and mute state into `GameController` (`src/ui/controller.ts`) with unit tests (`tests/controller.test.ts`)
 
-### Checkpoint: Mill Highlights Verified
-- [x] All unit & DOM tests pass (`npm test`), typecheck and lint pass (`npm run typecheck && npm run lint`)
-- [x] Single and double mills highlight cleanly across themes and clear on the next non-mill move
+### Checkpoint: Phase 1
+- [ ] `npm test`, `npm run typecheck`, and `npm run lint` pass
+- [ ] All 8 sound cues, lazy unlock, persistence, and controller event mappings are verified
 
-### Phase 2: Piece Motion Animations & Closure
-- [x] Task 3: Implement CSP-safe Slide, Fly, Place, and Capture animations with forward-transition detection, reduced-motion handling, and DOM tests
-- [x] Task 4: Fold shipped changes into `SPEC.md`, mark `spec/SPEC-animations-mill-highlights.md` implemented, update `spec/BACKLOG.md`, and run full verification
+### Phase 2: Header Mute Toggle UI & Bootstrap Wiring
+- [ ] Task 3: Add accessible Mute toggle control (`src/ui/renderer.ts`, `src/styles/main.css`), wire `src/main.ts`, and add DOM tests (`tests/renderer.test.ts`)
+
+### Phase 3: Spec Closure & Final Verification
+- [ ] Task 4: Fold changes into `SPEC.md`, mark `spec/SPEC-sound-effects.md` implemented, update `spec/BACKLOG.md`, and run full checks
 
 ### Checkpoint: Complete
-- [x] All acceptance criteria in `spec/SPEC-animations-mill-highlights.md` met
-- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage` (≥ 90% on `src/engine/`), and `npm run build` pass cleanly
-- [x] Visual check for Slide, Fly, Place, Capture, Mill Highlights, and `prefers-reduced-motion: reduce` across themes
-- [x] Ready for review
+- [ ] All acceptance criteria in `spec/SPEC-sound-effects.md` satisfied
+- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
+- [ ] Ready for human review
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
-|---|---|---|
-| Inline `style=` attributes break under production `style-src 'self'` CSP | High | Use only CSS classes + `@keyframes` in `main.css` and Web Animations API (`Element.animate`) — zero `style=` attributes |
-| `happy-dom` lacks `Element.animate` or `matchMedia`, causing crashes or stuck hidden stones | High | Feature-detect `typeof el.animate === 'function'` and `window.matchMedia`; only hide the destination stone when an animation actually starts, and always unhide in `onfinish`/`oncancel` |
-| Re-renders on selection, `isMachineThinking`, Undo, or New Game replay old animations | Medium | Gate animations strictly via `detectMoveTransition()` comparing `(prevGame, prevHistoryLength)` vs `(nextGame, nextHistoryLength)` |
-| Moving stone passes underneath other SVG nodes or disrupts keyboard Tab order | Medium | Keep the 24 `.node-group` elements in fixed `0..23` order and render transient animated stones/capture ghosts in a top-level `aria-hidden="true"` `<g class="animation-layer">` |
-| Mill highlight color blends into Warm Stone, Classic Wood, Slate, or Dark boards | Medium | Choose distinct, high-contrast gold/amber `--accent-mill` / `--accent-mill-glow` tokens per theme (≥ 3:1 against `--bg-board`) distinct from legal green, capture red, and machine blue |
+|------|--------|------------|
+| Browser autoplay policy blocks `AudioContext` when Machine moves first before any user gesture | Med | Lazy-init `AudioContext`, call `resume().catch(() => {})`, and never throw or block gameplay/timers if audio is suspended. |
+| Audio clicks/pops from abrupt oscillator stops or overlapping cues | Low | Use smooth attack/exponential decay gain envelopes (ending at `0.0001` before `stop()`), cap peak gain ≤ `0.25`, and offset `mill`/`gameOver` via `delaySec`. |
+| Inline `style=` attributes accidentally added for speaker icon visibility | High | Use CSS classes / SVG attributes (or conditional SVG child rendering) strictly styled via `src/styles/main.css` so production `style-src 'self'` CSP stays intact. |
+| Toggling mute triggers full arena re-render and breaks board keyboard focus | Med | Keep `isMuted` out of `isSameArena(...)` and update `.mute-btn` in place inside `renderApp()`, verified by a dedicated DOM test. |
 
 ## Open Questions
 
-None.
+None — all requirements and defaults were confirmed in [`spec/SPEC-sound-effects.md`](../spec/SPEC-sound-effects.md).
