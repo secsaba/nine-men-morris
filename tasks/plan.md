@@ -44,13 +44,13 @@ src/engine/rules.ts (getMillsAtNode)
 
 ### Phase 2: Piece Motion Animations & Closure
 - [x] Task 3: Implement CSP-safe Slide, Fly, Place, and Capture animations with forward-transition detection, reduced-motion handling, and DOM tests
-- [ ] Task 4: Fold shipped changes into `SPEC.md`, mark `spec/SPEC-animations-mill-highlights.md` implemented, update `spec/BACKLOG.md`, and run full verification
+- [x] Task 4: Fold shipped changes into `SPEC.md`, mark `spec/SPEC-animations-mill-highlights.md` implemented, update `spec/BACKLOG.md`, and run full verification
 
 ### Checkpoint: Complete
-- [ ] All acceptance criteria in `spec/SPEC-animations-mill-highlights.md` met
-- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage` (≥ 90% on `src/engine/`), and `npm run build` pass cleanly
-- [ ] Visual check for Slide, Fly, Place, Capture, Mill Highlights, and `prefers-reduced-motion: reduce` across themes
-- [ ] Ready for review
+- [x] All acceptance criteria in `spec/SPEC-animations-mill-highlights.md` met
+- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage` (≥ 90% on `src/engine/`), and `npm run build` pass cleanly
+- [x] Visual check for Slide, Fly, Place, Capture, Mill Highlights, and `prefers-reduced-motion: reduce` across themes
+- [x] Ready for review
 
 ## Risks and Mitigations
 

@@ -1,6 +1,6 @@
 # Spec Delta: Piece Slide / Fly Animations & Mill Highlights
 
-Status: proposed
+Status: implemented
 
 ## Objective
 

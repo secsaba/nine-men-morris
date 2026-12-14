@@ -86,13 +86,13 @@ Plan: `tasks/plan.md`
 **Description:** Update `SPEC.md` to document piece slide/fly/place/capture animations and newly formed mill highlights, set `spec/SPEC-animations-mill-highlights.md` header to `Status: implemented`, check off **Piece Slide / Fly Animations & Mill Highlights** in `spec/BACKLOG.md` with a link to `spec/SPEC-animations-mill-highlights.md`, and run the full verification suite.
 
 **Acceptance criteria:**
-- [ ] `SPEC.md` reflects the shipped piece animations and mill highlights
-- [ ] `spec/SPEC-animations-mill-highlights.md` has `Status: implemented` and `spec/BACKLOG.md` checks off the item linking to it
-- [ ] Full suite passes with ≥ 90% line/branch coverage on `src/engine/`, unchanged `vite.config.ts` CSP, and zero runtime dependencies
+- [x] `SPEC.md` reflects the shipped piece animations and mill highlights
+- [x] `spec/SPEC-animations-mill-highlights.md` has `Status: implemented` and `spec/BACKLOG.md` checks off the item linking to it
+- [x] Full suite passes with ≥ 90% line/branch coverage on `src/engine/`, unchanged `vite.config.ts` CSP, and zero runtime dependencies
 
 **Verification:**
-- [ ] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
-- [ ] Diff check: `git status` and `git diff --stat` confirm only expected files changed
+- [x] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
+- [x] Diff check: `git status` and `git diff --stat` confirm only expected files changed
 
 **Dependencies:** Task 3
 
@@ -106,7 +106,7 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: Complete
-- [ ] All acceptance criteria in `spec/SPEC-animations-mill-highlights.md` satisfied
-- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` all pass
-- [ ] Visual check across themes and `prefers-reduced-motion: reduce`
-- [ ] Ready for human review
+- [x] All acceptance criteria in `spec/SPEC-animations-mill-highlights.md` satisfied
+- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` all pass
+- [x] Visual check across themes and `prefers-reduced-motion: reduce`
+- [x] Ready for human review
