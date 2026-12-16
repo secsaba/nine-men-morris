@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { evaluatePosition } from '../src/engine/ai';
 import { NODE_COORDS } from '../src/engine/board';
 import { createInitialState } from '../src/engine/rules';
 import type { GameState } from '../src/engine/types';
@@ -10,8 +11,10 @@ import { THEME_STORAGE_KEY } from '../src/ui/theme';
 import { renderApp, type RendererCallbacks, type ViewState } from '../src/ui/renderer';
 
 function makeView(overrides: Partial<ViewState> = {}): ViewState {
+  const game = overrides.game ?? createInitialState();
+  const isMachineThinking = overrides.isMachineThinking ?? false;
   return {
-    game: createInitialState(),
+    game,
     difficulty: 'medium',
     firstPlayer: 'human',
     theme: 'warm-stone',
@@ -19,9 +22,13 @@ function makeView(overrides: Partial<ViewState> = {}): ViewState {
     selectedNode: null,
     legalDestinations: [],
     capturableNodes: [],
-    isMachineThinking: false,
+    isMachineThinking,
     canUndo: false,
     history: [],
+    activeHint: null,
+    canRequestHint:
+      game.phase !== 'gameOver' && !isMachineThinking && game.currentPlayer === 'human',
+    evaluation: evaluatePosition(game),
     ...overrides,
   };
 }

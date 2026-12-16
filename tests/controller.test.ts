@@ -995,4 +995,162 @@ describe('GameController interactions', () => {
     controller.destroy();
     expect(sound.disposeCalls).toBe(1);
   });
+
+  it('tracks live position evaluation across moves, undo, and new game', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      onRender: (view) => views.push(view),
+      aiDelayMs: 50,
+    });
+
+    const initial = views.at(-1)!;
+    expect(initial.evaluation).toEqual({ score: 0, humanPercent: 50, source: 'heuristic' });
+    expect(initial.activeHint).toBeNull();
+    expect(initial.canRequestHint).toBe(true);
+
+    // Place human piece on degree-4 node 9 -> positive positional advantage
+    controller.selectNode(9);
+    const afterHuman = views.at(-1)!;
+    expect(afterHuman.evaluation.score).toBeGreaterThan(0);
+    expect(afterHuman.evaluation.humanPercent).toBeGreaterThan(50);
+    expect(afterHuman.canRequestHint).toBe(false);
+
+    // Machine replies -> evaluation refreshes
+    vi.advanceTimersByTime(60);
+    const afterMachine = views.at(-1)!;
+    expect(afterMachine.canRequestHint).toBe(true);
+    expect(afterMachine.evaluation.source).toBe('heuristic');
+
+    // Undo restores exact initial 50% evaluation
+    controller.undo();
+    expect(views.at(-1)!.evaluation).toEqual({ score: 0, humanPercent: 50, source: 'heuristic' });
+
+    // New game resets evaluation to 50%
+    controller.selectNode(9);
+    controller.newGame();
+    expect(views.at(-1)!.evaluation).toEqual({ score: 0, humanPercent: 50, source: 'heuristic' });
+    controller.destroy();
+  });
+
+  it('computes hints on human turns, refines evaluation, clears selection, and emits no sounds', () => {
+    vi.useFakeTimers();
+    const sound = createSpySoundPlayer();
+    const views: ViewState[] = [];
+    const state: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        7: 'machine',
+        9: 'machine',
+        12: 'machine',
+      }),
+      phase: 'placing',
+      currentPlayer: 'human',
+      unplaced: { human: 7, machine: 6 },
+    };
+
+    const controller = new GameController({
+      initialState: state,
+      initialDifficulty: 'easy',
+      soundPlayer: sound.player,
+      aiDelayMs: 50,
+      onRender: (view) => views.push(view),
+    });
+
+    const hint = controller.requestHint();
+    expect(hint).not.toBeNull();
+    expect(hint!.move).toEqual({ type: 'place', to: 2 });
+    const withHint = views.at(-1)!;
+    expect(withHint.activeHint).toEqual(hint);
+    expect(withHint.evaluation).toEqual(hint!.evaluation);
+    expect(withHint.evaluation.source).toBe('search');
+    expect(sound.played).toEqual([]);
+
+    // Requesting hint again is idempotent and does not trigger extra renders
+    const renderCount = views.length;
+    const repeat = controller.requestHint();
+    expect(repeat).toBe(hint);
+    expect(views.length).toBe(renderCount);
+
+    // Settings changes preserve activeHint
+    controller.setDifficulty('hard');
+    controller.setFirstPlayer('machine');
+    controller.setTheme('dark');
+    controller.toggleMute();
+    expect(views.at(-1)!.activeHint).toEqual(hint);
+
+    // Committing a human move clears activeHint
+    controller.selectNode(2);
+    expect(views.at(-1)!.activeHint).toBeNull();
+    controller.destroy();
+  });
+
+  it('clears selectedNode on requestHint, clears activeHint on undo/newGame, and guards machine/gameOver turns', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const movingState: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        4: 'human',
+        6: 'human',
+        8: 'machine',
+        10: 'machine',
+        12: 'machine',
+        14: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    const controller = new GameController({
+      initialState: movingState,
+      aiDelayMs: 50,
+      onRender: (view) => views.push(view),
+    });
+
+    controller.selectNode(0);
+    expect(views.at(-1)!.selectedNode).toBe(0);
+
+    const hint = controller.requestHint();
+    expect(hint).not.toBeNull();
+    expect(views.at(-1)!.selectedNode).toBeNull();
+    expect(views.at(-1)!.activeHint).toEqual(hint);
+
+    // New Game clears activeHint
+    controller.newGame();
+    expect(views.at(-1)!.activeHint).toBeNull();
+
+    // Machine turn: requestHint returns null
+    controller.selectNode(0);
+    expect(views.at(-1)!.canRequestHint).toBe(false);
+    expect(controller.requestHint()).toBeNull();
+
+    // Undo after machine move clears any activeHint
+    vi.advanceTimersByTime(60);
+    expect(controller.requestHint()).not.toBeNull();
+    controller.undo();
+    expect(views.at(-1)!.activeHint).toBeNull();
+    controller.destroy();
+
+    // GameOver: requestHint returns null
+    const overState: GameState = {
+      ...movingState,
+      phase: 'gameOver',
+      result: { kind: 'win', winner: 'human', reason: 'insufficient-pieces' },
+    };
+    const overViews: ViewState[] = [];
+    const overController = new GameController({
+      initialState: overState,
+      onRender: (view) => overViews.push(view),
+    });
+    expect(overViews.at(-1)!.canRequestHint).toBe(false);
+    expect(overViews.at(-1)!.evaluation).toMatchObject({ humanPercent: 100, source: 'terminal' });
+    expect(overController.requestHint()).toBeNull();
+    overController.destroy();
+  });
 });

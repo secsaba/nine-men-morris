@@ -34,14 +34,14 @@ Plan: `tasks/plan.md`
 **Description:** Update `GameController` in `src/ui/controller.ts` to maintain `evaluation: PositionEvaluation` (initialized via `evaluatePosition` and refreshed on every move, Undo, and New Game) and `activeHint: HintResult | null`. Add `requestHint(): HintResult | null`, guarded to active Human turns, idempotent when a hint is already active for the current turn, clearing `selectedNode`, refining `evaluation = hint.evaluation`, and emitting zero board sound cues. Clear `activeHint` on move, Undo, New Game, and turn change, while preserving it across difficulty/first-player/theme/mute changes. Extend `ViewState` in `src/ui/renderer.ts` with `activeHint`, `canRequestHint`, and `evaluation`. Add unit tests in `tests/controller.test.ts` (and update `ViewState` helpers in `tests/renderer.test.ts` if needed).
 
 **Acceptance criteria:**
-- [ ] `ViewState.evaluation` updates accurately after initial load, Human moves, Machine moves, Undo, and New Game
-- [ ] `requestHint()` populates `activeHint`, refines `evaluation` to `source: 'search'` (or `'terminal'`), clears `selectedNode`, and emits zero board sound effects
-- [ ] `requestHint()` is a no-op returning `null` during Machine turns and `gameOver`, and is idempotent when already active
-- [ ] `activeHint` clears on Human move/capture, Undo, and New Game, and persists across difficulty, first-player, theme, and mute changes
+- [x] `ViewState.evaluation` updates accurately after initial load, Human moves, Machine moves, Undo, and New Game
+- [x] `requestHint()` populates `activeHint`, refines `evaluation` to `source: 'search'` (or `'terminal'`), clears `selectedNode`, and emits zero board sound effects
+- [x] `requestHint()` is a no-op returning `null` during Machine turns and `gameOver`, and is idempotent when already active
+- [x] `activeHint` clears on Human move/capture, Undo, and New Game, and persists across difficulty, first-player, theme, and mute changes
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/controller.test.ts tests/ai.test.ts tests/notation.test.ts`
-- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [x] Tests pass: `npx vitest run tests/controller.test.ts tests/ai.test.ts tests/notation.test.ts`
+- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** Task 1
 
@@ -56,8 +56,8 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: Phase 1 (After Tasks 1–2)
-- [ ] `npm test`, `npm run typecheck`, and `npm run lint` pass
-- [ ] Pure engine evaluation/hint logic and controller lifecycle are verified
+- [x] `npm test`, `npm run typecheck`, and `npm run lint` pass
+- [x] Pure engine evaluation/hint logic and controller lifecycle are verified
 
 ---
 

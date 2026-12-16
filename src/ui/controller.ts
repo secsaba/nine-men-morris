@@ -1,4 +1,10 @@
-import { chooseAiMove } from '../engine/ai';
+import {
+  chooseAiMove,
+  computeHint,
+  evaluatePosition,
+  type HintResult,
+  type PositionEvaluation,
+} from '../engine/ai';
 import { formatMoveNotation } from '../engine/notation';
 import {
   applyMove,
@@ -66,6 +72,8 @@ export class GameController {
   private readonly soundPlayer: SoundPlayer;
   private selectedNode: NodeId | null = null;
   private isMachineThinking = false;
+  private activeHint: HintResult | null = null;
+  private evaluation: PositionEvaluation;
   private history: readonly HistoryEntry[] = [];
   private undoStack: UndoSnapshot[] = [];
   private pendingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -77,6 +85,7 @@ export class GameController {
     this.firstPlayer =
       options.initialFirstPlayer ?? options.initialState?.startingPlayer ?? 'human';
     this.game = options.initialState ?? createInitialState(this.firstPlayer);
+    this.evaluation = evaluatePosition(this.game);
     this.difficulty = options.initialDifficulty ?? 'medium';
     this.theme = options.initialTheme ?? DEFAULT_THEME;
     this.isMuted = options.initialMuted ?? options.soundPlayer?.isMuted() ?? false;
@@ -119,6 +128,9 @@ export class GameController {
       isMachineThinking: this.isMachineThinking,
       canUndo: this.undoStack.length > 0,
       history: this.history,
+      activeHint: this.activeHint,
+      canRequestHint: isHumanTurn,
+      evaluation: this.evaluation,
     };
   }
 
@@ -203,6 +215,28 @@ export class GameController {
     return this.isMuted;
   }
 
+  public requestHint(): HintResult | null {
+    if (
+      this.game.phase === 'gameOver' ||
+      this.isMachineThinking ||
+      this.game.currentPlayer !== 'human'
+    ) {
+      return null;
+    }
+    if (this.activeHint !== null) {
+      return this.activeHint;
+    }
+    const hint = computeHint(this.game);
+    if (hint === null) {
+      return null;
+    }
+    this.selectedNode = null;
+    this.activeHint = hint;
+    this.evaluation = hint.evaluation;
+    this.emit();
+    return hint;
+  }
+
   public undo(): void {
     const snapshot = this.undoStack.pop();
     if (!snapshot) {
@@ -211,7 +245,9 @@ export class GameController {
     this.clearTimer();
     this.isMachineThinking = false;
     this.selectedNode = null;
+    this.activeHint = null;
     this.game = snapshot.game;
+    this.evaluation = evaluatePosition(this.game);
     this.history = snapshot.history;
     this.emit();
   }
@@ -223,6 +259,8 @@ export class GameController {
     }
     this.game = createInitialState(this.firstPlayer);
     this.selectedNode = null;
+    this.activeHint = null;
+    this.evaluation = evaluatePosition(this.game);
     this.isMachineThinking = false;
     this.history = [];
     this.undoStack = [];
@@ -290,6 +328,8 @@ export class GameController {
   private commitMove(move: Move): GameState {
     const nextGame = applyMove(this.game, move);
     this.game = nextGame;
+    this.activeHint = null;
+    this.evaluation = evaluatePosition(nextGame);
     const last = nextGame.lastMove;
     if (last === null) {
       return nextGame;

@@ -37,12 +37,12 @@ src/engine/ai.ts + src/engine/notation.ts (evaluatePosition, computeHint, format
 
 ### Phase 1: Pure Engine & Controller State
 - [x] Task 1: Add pure position evaluation, `computeHint`, and single-move notation (`src/engine/ai.ts`, `src/engine/notation.ts`) with unit tests
-- [ ] Task 2: Integrate `evaluation`, `activeHint`, and `requestHint()` into `GameController` (`src/ui/controller.ts`) with unit tests
+- [x] Task 2: Integrate `evaluation`, `activeHint`, and `requestHint()` into `GameController` (`src/ui/controller.ts`) with unit tests
 
 ### Checkpoint: Phase 1
-- [ ] `npm test`, `npm run typecheck`, and `npm run lint` pass
-- [ ] `src/engine/` remains 100% pure/DOM-free with ≥ 90% line/branch coverage
-- [ ] Evaluation normalization, hint search bounds, notation formatting, and controller lifecycle are verified
+- [x] `npm test`, `npm run typecheck`, and `npm run lint` pass
+- [x] `src/engine/` remains 100% pure/DOM-free with ≥ 90% line/branch coverage
+- [x] Evaluation normalization, hint search bounds, notation formatting, and controller lifecycle are verified
 
 ### Phase 2: Advantage Bar & Hint UI
 - [ ] Task 3: Add always-visible, CSP-safe SVG Advantage Bar (`src/ui/renderer.ts`, `src/styles/main.css`) with DOM tests

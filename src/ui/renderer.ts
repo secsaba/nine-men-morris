@@ -1,3 +1,4 @@
+import type { HintResult, PositionEvaluation } from '../engine/ai';
 import { ALL_NODES, BOARD_SEGMENTS, NODE_COORDS, NODE_LABELS, type Mill } from '../engine/board';
 import { canPlayerFly, countPiecesOnBoard, getMillsAtNode } from '../engine/rules';
 import type {
@@ -26,6 +27,9 @@ export interface ViewState {
   readonly isMachineThinking: boolean;
   readonly canUndo: boolean;
   readonly history: readonly HistoryEntry[];
+  readonly activeHint: HintResult | null;
+  readonly canRequestHint: boolean;
+  readonly evaluation: PositionEvaluation;
 }
 
 export interface RendererCallbacks {
