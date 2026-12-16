@@ -1,4 +1,4 @@
-import type { HintResult, PositionEvaluation } from '../engine/ai';
+import { FORCED_WIN_THRESHOLD, type HintResult, type PositionEvaluation } from '../engine/ai';
 import { ALL_NODES, BOARD_SEGMENTS, NODE_COORDS, NODE_LABELS, type Mill } from '../engine/board';
 import { formatSingleMoveNotation } from '../engine/notation';
 import { canPlayerFly, countPiecesOnBoard, getMillsAtNode } from '../engine/rules';
@@ -66,7 +66,7 @@ function formatHintPrompt(game: GameState, hint: HintResult): string {
   if (move.type === 'capture') {
     return `Suggested: capture ${notation}`;
   }
-  const verb = canPlayerFly(game, 'human') ? 'fly' : 'move';
+  const verb = canPlayerFly(game, game.currentPlayer) ? 'fly' : 'move';
   return `Suggested: ${verb} ${notation}`;
 }
 
@@ -784,8 +784,6 @@ function detectMoveTransition(prev: ArenaSnapshot | null, view: ViewState): Move
   return null;
 }
 
-const FORCED_EVAL_THRESHOLD = 99_900;
-
 function formatEvaluationReadout(game: GameState, evaluation: PositionEvaluation): string {
   if (game.result !== null) {
     if (game.result.kind === 'draw') {
@@ -793,10 +791,10 @@ function formatEvaluationReadout(game: GameState, evaluation: PositionEvaluation
     }
     return game.result.winner === 'human' ? 'You win' : 'Machine wins';
   }
-  if (evaluation.score >= FORCED_EVAL_THRESHOLD) {
+  if (evaluation.score >= FORCED_WIN_THRESHOLD) {
     return 'You — Winning';
   }
-  if (evaluation.score <= -FORCED_EVAL_THRESHOLD) {
+  if (evaluation.score <= -FORCED_WIN_THRESHOLD) {
     return 'Machine — Winning';
   }
   if (Math.abs(evaluation.score) < 15) {

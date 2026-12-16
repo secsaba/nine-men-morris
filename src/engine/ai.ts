@@ -3,7 +3,7 @@ import { applyMove, countPiecesOnBoard, getAllLegalMoves, getOpponent, isInMill 
 import type { Cell, Difficulty, GameState, Move, NodeId, Player } from './types';
 
 const WIN_SCORE = 100_000;
-const FORCED_WIN_THRESHOLD = WIN_SCORE - 100;
+export const FORCED_WIN_THRESHOLD = WIN_SCORE - 100;
 const EVAL_SIGMOID_SCALE = 150;
 const HINT_MAX_DEPTH = 4;
 const HINT_TIME_BUDGET_MS = 350;

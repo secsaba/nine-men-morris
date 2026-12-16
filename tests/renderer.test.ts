@@ -1533,7 +1533,7 @@ describe('renderer (DOM)', () => {
     expect(readout?.textContent).toBe('Machine +2.4');
     expect(humanRect?.getAttribute('width')).toBe('17');
 
-    // Forced win
+    // Forced win & forced loss
     renderApp(
       root,
       makeView({
@@ -1545,7 +1545,18 @@ describe('renderer (DOM)', () => {
     expect(readout?.textContent).toBe('You — Winning');
     expect(humanRect?.getAttribute('width')).toBe('100');
 
-    // Terminal draw & win
+    renderApp(
+      root,
+      makeView({
+        game,
+        evaluation: { score: -100_000, humanPercent: 0, source: 'search' },
+      }),
+      callbacks,
+    );
+    expect(readout?.textContent).toBe('Machine — Winning');
+    expect(humanRect?.getAttribute('width')).toBe('0');
+
+    // Terminal draw, human win & machine win
     const drawGame: GameState = {
       ...game,
       phase: 'gameOver',
@@ -1560,6 +1571,22 @@ describe('renderer (DOM)', () => {
       callbacks,
     );
     expect(readout?.textContent).toBe('Draw');
+
+    const humanWinGame: GameState = {
+      ...game,
+      phase: 'gameOver',
+      result: { kind: 'win', winner: 'human', reason: 'insufficient-pieces' },
+    };
+    renderApp(
+      root,
+      makeView({
+        game: humanWinGame,
+        evaluation: { score: 100_000, humanPercent: 100, source: 'terminal' },
+      }),
+      callbacks,
+    );
+    expect(readout?.textContent).toBe('You win');
+    expect(humanRect?.getAttribute('width')).toBe('100');
 
     const winGame: GameState = {
       ...game,

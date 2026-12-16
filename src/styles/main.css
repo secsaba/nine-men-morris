@@ -1085,7 +1085,8 @@ body {
 
 .eval-bar-midline {
   stroke: var(--eval-midline);
-  stroke-width: 1.2;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
 }
 
 @media (prefers-reduced-motion: reduce) {
