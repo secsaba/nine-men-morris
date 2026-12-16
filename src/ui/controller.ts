@@ -100,10 +100,7 @@ export class GameController {
   }
 
   public getViewState(): ViewState {
-    const isHumanTurn =
-      this.game.phase !== 'gameOver' &&
-      !this.isMachineThinking &&
-      this.game.currentPlayer === 'human';
+    const isHumanTurn = this.isHumanTurn();
 
     const legalDestinations =
       isHumanTurn &&
@@ -135,11 +132,7 @@ export class GameController {
   }
 
   public selectNode(node: NodeId): void {
-    if (
-      this.game.phase === 'gameOver' ||
-      this.isMachineThinking ||
-      this.game.currentPlayer !== 'human'
-    ) {
+    if (!this.isHumanTurn()) {
       return;
     }
 
@@ -216,11 +209,7 @@ export class GameController {
   }
 
   public requestHint(): HintResult | null {
-    if (
-      this.game.phase === 'gameOver' ||
-      this.isMachineThinking ||
-      this.game.currentPlayer !== 'human'
-    ) {
+    if (!this.isHumanTurn()) {
       return null;
     }
     if (this.activeHint !== null) {
@@ -385,6 +374,14 @@ export class GameController {
       clearTimeout(this.pendingTimer);
       this.pendingTimer = null;
     }
+  }
+
+  private isHumanTurn(): boolean {
+    return (
+      this.game.phase !== 'gameOver' &&
+      !this.isMachineThinking &&
+      this.game.currentPlayer === 'human'
+    );
   }
 
   private emit(): void {

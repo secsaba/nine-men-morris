@@ -115,10 +115,12 @@ function getStatusText(view: ViewState): {
     };
   }
 
+  const hintOverride = activeHint ? formatHintPrompt(game, activeHint) : null;
+
   if (game.pendingCapture) {
     return {
       primary: 'Mill formed! Remove a Machine piece',
-      hint: activeHint ? formatHintPrompt(game, activeHint) : 'Click any highlighted dark stone',
+      hint: hintOverride ?? 'Click any highlighted dark stone',
       dotClass: 'status-dot--capture',
     };
   }
@@ -126,9 +128,7 @@ function getStatusText(view: ViewState): {
   if (game.phase === 'placing') {
     return {
       primary: 'Your turn — place a piece',
-      hint: activeHint
-        ? formatHintPrompt(game, activeHint)
-        : `${game.unplaced.human} remaining to place`,
+      hint: hintOverride ?? `${game.unplaced.human} remaining to place`,
       dotClass: 'status-dot--human',
     };
   }
@@ -139,20 +139,17 @@ function getStatusText(view: ViewState): {
       primary: flying
         ? 'Your turn — fly to any highlighted spot'
         : 'Your turn — choose a highlighted destination',
-      hint: activeHint
-        ? formatHintPrompt(game, activeHint)
-        : 'Click a green spot to move, or click your stone again to cancel',
+      hint: hintOverride ?? 'Click a green spot to move, or click your stone again to cancel',
       dotClass: 'status-dot--human',
     };
   }
 
+  const defaultMoveHint = flying
+    ? '3 pieces left: you may jump to any empty spot'
+    : 'Slide along any board line';
   return {
     primary: flying ? 'Your turn — select a piece to fly' : 'Your turn — select a piece to move',
-    hint: activeHint
-      ? formatHintPrompt(game, activeHint)
-      : flying
-        ? '3 pieces left: you may jump to any empty spot'
-        : 'Slide along any board line',
+    hint: hintOverride ?? defaultMoveHint,
     dotClass: 'status-dot--human',
   };
 }
@@ -804,14 +801,65 @@ function formatEvaluationReadout(game: GameState, evaluation: PositionEvaluation
   return evaluation.score > 0 ? `You +${delta}` : `Machine +${delta}`;
 }
 
+interface EvalBarRefs {
+  readonly element: HTMLDivElement;
+  readonly readout: HTMLSpanElement;
+  readonly humanRect: SVGRectElement;
+}
+
+function createEvalBar(): EvalBarRefs {
+  const element = document.createElement('div');
+  element.className = 'eval-bar';
+  element.setAttribute('role', 'meter');
+  element.setAttribute('aria-label', 'Position advantage');
+  element.setAttribute('aria-valuemin', '0');
+  element.setAttribute('aria-valuemax', '100');
+  element.setAttribute('aria-valuenow', '50');
+  element.setAttribute('aria-valuetext', 'Even');
+
+  const labels = document.createElement('div');
+  labels.className = 'eval-bar-labels';
+  const you = document.createElement('span');
+  you.className = 'eval-bar-side';
+  you.textContent = 'You';
+  const readout = document.createElement('span');
+  readout.className = 'eval-bar-readout';
+  readout.textContent = 'Even';
+  const machine = document.createElement('span');
+  machine.className = 'eval-bar-side';
+  machine.textContent = 'Machine';
+  labels.append(you, readout, machine);
+
+  const svg = svgEl('svg', {
+    class: 'eval-bar-svg',
+    viewBox: '0 0 100 8',
+    preserveAspectRatio: 'none',
+    'aria-hidden': 'true',
+  });
+  svg.appendChild(svgEl('rect', { class: 'eval-bar-machine', x: 0, y: 0, width: 100, height: 8 }));
+  const humanRect = svgEl('rect', { class: 'eval-bar-human', x: 0, y: 0, width: 50, height: 8 });
+  svg.appendChild(humanRect);
+  svg.appendChild(svgEl('line', { class: 'eval-bar-midline', x1: 50, y1: 0, x2: 50, y2: 8 }));
+  element.append(labels, svg);
+
+  return { element, readout, humanRect };
+}
+
+function updateEvalBar(refs: EvalBarRefs, game: GameState, evaluation: PositionEvaluation): void {
+  const text = formatEvaluationReadout(game, evaluation);
+  const humanPct = String(evaluation.humanPercent);
+  refs.element.setAttribute('aria-valuenow', humanPct);
+  refs.element.setAttribute('aria-valuetext', text);
+  refs.readout.textContent = text;
+  refs.humanRect.setAttribute('width', humanPct);
+}
+
 interface AppShell {
   readonly topBar: TopBarRefs;
   readonly statusDot: HTMLSpanElement;
   readonly statusLabel: HTMLSpanElement;
   readonly statusHint: HTMLSpanElement;
-  readonly evalBar: HTMLDivElement;
-  readonly evalReadout: HTMLSpanElement;
-  readonly evalHumanRect: SVGRectElement;
+  readonly evalBar: EvalBarRefs;
   readonly arena: HTMLDivElement;
   readonly historyPanel: HTMLElement;
   lastArena: ArenaSnapshot | null;
@@ -913,48 +961,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   historyPanel.setAttribute('aria-label', 'Move history');
 
   const topBar = createTopBar(() => shell.callbacks);
-
-  const evalBar = document.createElement('div');
-  evalBar.className = 'eval-bar';
-  evalBar.setAttribute('role', 'meter');
-  evalBar.setAttribute('aria-label', 'Position advantage');
-  evalBar.setAttribute('aria-valuemin', '0');
-  evalBar.setAttribute('aria-valuemax', '100');
-  evalBar.setAttribute('aria-valuenow', '50');
-  evalBar.setAttribute('aria-valuetext', 'Even');
-
-  const evalLabels = document.createElement('div');
-  evalLabels.className = 'eval-bar-labels';
-  const evalYou = document.createElement('span');
-  evalYou.className = 'eval-bar-side';
-  evalYou.textContent = 'You';
-  const evalReadout = document.createElement('span');
-  evalReadout.className = 'eval-bar-readout';
-  evalReadout.textContent = 'Even';
-  const evalMachine = document.createElement('span');
-  evalMachine.className = 'eval-bar-side';
-  evalMachine.textContent = 'Machine';
-  evalLabels.append(evalYou, evalReadout, evalMachine);
-
-  const evalSvg = svgEl('svg', {
-    class: 'eval-bar-svg',
-    viewBox: '0 0 100 8',
-    preserveAspectRatio: 'none',
-    'aria-hidden': 'true',
-  });
-  evalSvg.appendChild(
-    svgEl('rect', { class: 'eval-bar-machine', x: 0, y: 0, width: 100, height: 8 }),
-  );
-  const evalHumanRect = svgEl('rect', {
-    class: 'eval-bar-human',
-    x: 0,
-    y: 0,
-    width: 50,
-    height: 8,
-  });
-  evalSvg.appendChild(evalHumanRect);
-  evalSvg.appendChild(svgEl('line', { class: 'eval-bar-midline', x1: 50, y1: 0, x2: 50, y2: 8 }));
-  evalBar.append(evalLabels, evalSvg);
+  const evalBar = createEvalBar();
 
   const shell: AppShell = {
     topBar,
@@ -962,8 +969,6 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     statusLabel: document.createElement('span'),
     statusHint: document.createElement('span'),
     evalBar,
-    evalReadout,
-    evalHumanRect,
     arena: document.createElement('div'),
     historyPanel,
     lastArena: null,
@@ -1000,7 +1005,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     createLegendItem('legend-swatch--capture', 'Capturable / taken'),
   );
 
-  root.append(topBar.element, banner, evalBar, shell.arena, historyPanel, legend);
+  root.append(topBar.element, banner, evalBar.element, shell.arena, historyPanel, legend);
   root.addEventListener('focusin', (event) => {
     if (isOutsideArenaElement(event.target, shell.arena)) {
       shell.pendingNodeFocus = null;
@@ -1031,12 +1036,7 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   shell.statusHint.textContent = status.hint;
 
   // Update persistent Advantage Bar in place (CSP-safe SVG geometry)
-  const evalText = formatEvaluationReadout(view.game, view.evaluation);
-  const humanPct = String(view.evaluation.humanPercent);
-  shell.evalBar.setAttribute('aria-valuenow', humanPct);
-  shell.evalBar.setAttribute('aria-valuetext', evalText);
-  shell.evalReadout.textContent = evalText;
-  shell.evalHumanRect.setAttribute('width', humanPct);
+  updateEvalBar(shell.evalBar, view.game, view.evaluation);
 
   // Remember board focus across re-renders & Machine thinking transitions;
   // clear stale focus on gameOver or when focus intentionally leaves the arena.
