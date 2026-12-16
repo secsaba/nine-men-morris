@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoveNotation } from '../src/engine/notation';
+import { formatMoveNotation, formatSingleMoveNotation } from '../src/engine/notation';
 
 describe('formatMoveNotation', () => {
   it('formats a placement without capture', () => {
@@ -24,5 +24,14 @@ describe('formatMoveNotation', () => {
 
   it('falls back to numeric node id if a node is out of NODE_LABELS range', () => {
     expect(formatMoveNotation({ action: 'place', from: null, to: 99, captured: null })).toBe('99');
+  });
+});
+
+describe('formatSingleMoveNotation', () => {
+  it('formats place, move, and capture moves cleanly', () => {
+    expect(formatSingleMoveNotation({ type: 'place', to: 1 })).toBe('d7');
+    expect(formatSingleMoveNotation({ type: 'move', from: 1, to: 9 })).toBe('d7–d6');
+    expect(formatSingleMoveNotation({ type: 'capture', target: 3 })).toBe('×g4');
+    expect(formatSingleMoveNotation({ type: 'capture', target: 99 })).toBe('×99');
   });
 });

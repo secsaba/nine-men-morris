@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { chooseAiMove, evaluateState } from '../src/engine/ai';
+import {
+  chooseAiMove,
+  computeHint,
+  evaluatePosition,
+  evaluateState,
+  scoreToHumanPercent,
+} from '../src/engine/ai';
 import { applyMove, createInitialState, getAllLegalMoves } from '../src/engine/rules';
 import type { Cell, Difficulty, GameState, Player } from '../src/engine/types';
 
@@ -249,5 +255,218 @@ describe('Machine AI engine', () => {
       unplaced: { human: 0, machine: 0 },
     };
     expect(chooseAiMove(singleCapture, 'hard', () => 0)).toEqual({ type: 'capture', target: 16 });
+  });
+});
+
+describe('Position evaluation and Hint engine', () => {
+  it('maps scores to human percentages with sigmoid clamping and terminal bounds', () => {
+    expect(scoreToHumanPercent(0)).toBe(50);
+    expect(scoreToHumanPercent(100_000)).toBe(100);
+    expect(scoreToHumanPercent(99_900)).toBe(100);
+    expect(scoreToHumanPercent(-100_000)).toBe(0);
+    expect(scoreToHumanPercent(-99_900)).toBe(0);
+
+    const smallPos = scoreToHumanPercent(100);
+    const largePos = scoreToHumanPercent(300);
+    const hugeNonTerminal = scoreToHumanPercent(5000);
+    expect(smallPos).toBeGreaterThan(50);
+    expect(largePos).toBeGreaterThan(smallPos);
+    expect(hugeNonTerminal).toBe(96);
+
+    const smallNeg = scoreToHumanPercent(-100);
+    const hugeNegNonTerminal = scoreToHumanPercent(-5000);
+    expect(smallNeg).toBeLessThan(50);
+    expect(smallPos + smallNeg).toBe(100);
+    expect(hugeNegNonTerminal).toBe(4);
+  });
+
+  it('evaluates initial, advantage, and terminal states from the human perspective', () => {
+    const initial = evaluatePosition(createInitialState());
+    expect(initial.score).toBe(0);
+    expect(initial.humanPercent).toBe(50);
+    expect(initial.source).toBe('heuristic');
+
+    const humanAhead: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        2: 'human',
+        9: 'human',
+        12: 'human',
+        16: 'machine',
+        20: 'machine',
+        22: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+    const aheadEval = evaluatePosition(humanAhead);
+    expect(aheadEval.score).toBeGreaterThan(0);
+    expect(aheadEval.humanPercent).toBeGreaterThan(50);
+    expect(aheadEval.source).toBe('heuristic');
+
+    const humanWin: GameState = {
+      ...humanAhead,
+      phase: 'gameOver',
+      result: { kind: 'win', winner: 'human', reason: 'insufficient-pieces' },
+    };
+    expect(evaluatePosition(humanWin)).toMatchObject({ humanPercent: 100, source: 'terminal' });
+
+    const machineWin: GameState = {
+      ...humanAhead,
+      phase: 'gameOver',
+      result: { kind: 'win', winner: 'machine', reason: 'no-legal-moves' },
+    };
+    expect(evaluatePosition(machineWin)).toMatchObject({ humanPercent: 0, source: 'terminal' });
+
+    const draw: GameState = {
+      ...humanAhead,
+      phase: 'gameOver',
+      result: { kind: 'draw', reason: 'threefold-repetition' },
+    };
+    expect(evaluatePosition(draw)).toEqual({ score: 0, humanPercent: 50, source: 'terminal' });
+  });
+
+  it('returns null from computeHint when the game is over', () => {
+    const over: GameState = {
+      ...createInitialState(),
+      phase: 'gameOver',
+      result: { kind: 'win', winner: 'human', reason: 'insufficient-pieces' },
+    };
+    expect(computeHint(over)).toBeNull();
+  });
+
+  it('suggests legal moves and search evaluations across all active phases within budget', () => {
+    const states: readonly GameState[] = [
+      createInitialState(),
+      // Moving
+      {
+        ...createInitialState(),
+        board: makeBoard({
+          0: 'human',
+          2: 'human',
+          4: 'human',
+          6: 'human',
+          8: 'machine',
+          10: 'machine',
+          12: 'machine',
+          14: 'machine',
+        }),
+        phase: 'moving',
+        currentPlayer: 'human',
+        unplaced: { human: 0, machine: 0 },
+      },
+      // Flying
+      {
+        ...createInitialState(),
+        board: makeBoard({
+          0: 'human',
+          10: 'human',
+          20: 'human',
+          2: 'machine',
+          12: 'machine',
+          22: 'machine',
+        }),
+        phase: 'moving',
+        currentPlayer: 'human',
+        unplaced: { human: 0, machine: 0 },
+      },
+      // Pending capture
+      {
+        ...createInitialState(),
+        board: makeBoard({
+          0: 'human',
+          1: 'human',
+          2: 'human',
+          8: 'machine',
+          10: 'machine',
+          12: 'machine',
+          14: 'machine',
+        }),
+        phase: 'moving',
+        currentPlayer: 'human',
+        pendingCapture: true,
+        unplaced: { human: 0, machine: 0 },
+      },
+    ];
+
+    for (const state of states) {
+      const legal = getAllLegalMoves(state);
+      const start = performance.now();
+      const hint = computeHint(state, () => 0);
+      const elapsed = performance.now() - start;
+
+      expect(hint).not.toBeNull();
+      expect(legal).toContainEqual(hint!.move);
+      expect(hint!.evaluation.humanPercent).toBeGreaterThanOrEqual(0);
+      expect(hint!.evaluation.humanPercent).toBeLessThanOrEqual(100);
+      expect(['search', 'terminal']).toContain(hint!.evaluation.source);
+      expect(elapsed).toBeLessThan(700);
+    }
+  });
+
+  it('suggests an immediate mill completion for human and handles single-move shortcuts', () => {
+    const millPlacement: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        7: 'machine',
+        9: 'machine',
+        12: 'machine',
+      }),
+      phase: 'placing',
+      currentPlayer: 'human',
+      unplaced: { human: 7, machine: 6 },
+    };
+    const hint = computeHint(millPlacement, () => 0);
+    expect(hint?.move).toEqual({ type: 'place', to: 2 });
+    expect(hint?.evaluation.source).toBe('search');
+
+    const singleCapture: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        2: 'human',
+        8: 'machine',
+        9: 'machine',
+        10: 'machine',
+        16: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      pendingCapture: true,
+      unplaced: { human: 0, machine: 0 },
+    };
+    const forced = computeHint(singleCapture, () => 0);
+    expect(forced?.move).toEqual({ type: 'capture', target: 16 });
+    expect(forced?.evaluation).toEqual(
+      evaluatePosition(applyMove(singleCapture, { type: 'capture', target: 16 })),
+    );
+  });
+
+  it('normalizes computeHint evaluation to the human perspective when called on a machine turn', () => {
+    const machineWinning: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'machine',
+        1: 'machine',
+        3: 'machine', // 3 -> 2 forms mill and captures human down to 2
+        12: 'machine',
+        8: 'human',
+        14: 'human',
+        20: 'human',
+      }),
+      phase: 'moving',
+      currentPlayer: 'machine',
+      unplaced: { human: 0, machine: 0 },
+    };
+    const hint = computeHint(machineWinning, () => 0);
+    expect(hint?.move).toEqual({ type: 'move', from: 3, to: 2 });
+    expect(hint?.evaluation.score).toBeLessThan(0);
+    expect(hint?.evaluation.humanPercent).toBe(0);
   });
 });

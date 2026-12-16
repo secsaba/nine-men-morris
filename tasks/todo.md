@@ -8,14 +8,14 @@ Plan: `tasks/plan.md`
 **Description:** In `src/engine/ai.ts`, export `PositionEvaluation`, `HintResult`, `scoreToHumanPercent(score)`, `evaluatePosition(state)`, and `computeHint(state, rng?)`. Refactor the internal `searchBestMove` helper to return `{ move, score }` so `chooseAiMove` and `computeHint` share the same alpha-beta iterative-deepening core. Ensure `scoreToHumanPercent` maps `0` → `50`, forced/terminal win/loss (`|score| >= WIN_SCORE - 100`) → `100` / `0`, and non-terminal scores via sigmoid `1 / (1 + Math.exp(-score / 150))` clamped to `[4, 96]`. Ensure `computeHint` runs up to depth 4 within a 350ms budget, handles single-legal-move states cleanly, returns `null` on `gameOver`, and normalizes `evaluation` to the `'human'` perspective. In `src/engine/notation.ts`, export `formatSingleMoveNotation(move)` for `place` (`d7`), `move` (`d7–d6`), and `capture` (`×g4`). Add unit tests in `tests/ai.test.ts` and `tests/notation.test.ts`.
 
 **Acceptance criteria:**
-- [ ] `scoreToHumanPercent` and `evaluatePosition` return deterministic Human-perspective evaluations (`50` for even/draw, `100`/`0` for terminal/forced wins/losses, monotonic values in `[4, 96]` for non-terminal states)
-- [ ] `computeHint` returns a legal move and search-backed `PositionEvaluation` across Placing, Moving, Flying, and Pending Capture states within ≤ 350ms, and `null` on `gameOver`
-- [ ] `formatSingleMoveNotation` accurately formats `place`, `move`, and `capture` moves
-- [ ] `src/engine/` remains 100% pure, immutable, DOM-free, and ≥ 90% line/branch covered
+- [x] `scoreToHumanPercent` and `evaluatePosition` return deterministic Human-perspective evaluations (`50` for even/draw, `100`/`0` for terminal/forced wins/losses, monotonic values in `[4, 96]` for non-terminal states)
+- [x] `computeHint` returns a legal move and search-backed `PositionEvaluation` across Placing, Moving, Flying, and Pending Capture states within ≤ 350ms, and `null` on `gameOver`
+- [x] `formatSingleMoveNotation` accurately formats `place`, `move`, and `capture` moves
+- [x] `src/engine/` remains 100% pure, immutable, DOM-free, and ≥ 90% line/branch covered
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/ai.test.ts tests/notation.test.ts`
-- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [x] Tests pass: `npx vitest run tests/ai.test.ts tests/notation.test.ts`
+- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** None
 

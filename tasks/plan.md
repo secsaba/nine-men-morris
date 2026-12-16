@@ -36,7 +36,7 @@ src/engine/ai.ts + src/engine/notation.ts (evaluatePosition, computeHint, format
 ## Task List
 
 ### Phase 1: Pure Engine & Controller State
-- [ ] Task 1: Add pure position evaluation, `computeHint`, and single-move notation (`src/engine/ai.ts`, `src/engine/notation.ts`) with unit tests
+- [x] Task 1: Add pure position evaluation, `computeHint`, and single-move notation (`src/engine/ai.ts`, `src/engine/notation.ts`) with unit tests
 - [ ] Task 2: Integrate `evaluation`, `activeHint`, and `requestHint()` into `GameController` (`src/ui/controller.ts`) with unit tests
 
 ### Checkpoint: Phase 1

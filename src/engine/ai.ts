@@ -3,6 +3,23 @@ import { applyMove, countPiecesOnBoard, getAllLegalMoves, getOpponent, isInMill 
 import type { Cell, Difficulty, GameState, Move, NodeId, Player } from './types';
 
 const WIN_SCORE = 100_000;
+const FORCED_WIN_THRESHOLD = WIN_SCORE - 100;
+const EVAL_SIGMOID_SCALE = 150;
+const HINT_MAX_DEPTH = 4;
+const HINT_TIME_BUDGET_MS = 350;
+
+export type EvaluationSource = 'heuristic' | 'search' | 'terminal';
+
+export interface PositionEvaluation {
+  readonly score: number;
+  readonly humanPercent: number;
+  readonly source: EvaluationSource;
+}
+
+export interface HintResult {
+  readonly move: Move;
+  readonly evaluation: PositionEvaluation;
+}
 
 interface SearchContext {
   readonly perspective: Player;
@@ -235,15 +252,39 @@ function alphaBeta(
   return best;
 }
 
-function searchBestMove(
+export function scoreToHumanPercent(score: number): number {
+  if (score >= FORCED_WIN_THRESHOLD) {
+    return 100;
+  }
+  if (score <= -FORCED_WIN_THRESHOLD) {
+    return 0;
+  }
+  if (score === 0) {
+    return 50;
+  }
+  const pct = Math.round(100 / (1 + Math.exp(-score / EVAL_SIGMOID_SCALE)));
+  return Math.max(4, Math.min(96, pct));
+}
+
+export function evaluatePosition(state: GameState): PositionEvaluation {
+  const score = evaluateState(state, 'human');
+  return {
+    score,
+    humanPercent: scoreToHumanPercent(score),
+    source: state.result !== null ? 'terminal' : 'heuristic',
+  };
+}
+
+function searchBestMoveWithScore(
   state: GameState,
   moves: readonly Move[],
   maxDepth: number,
   timeBudgetMs: number,
   rng: () => number,
-): Move {
+): { readonly move: Move; readonly score: number } {
   const ordered = orderMoves(state, moves);
   let bestMove = ordered[0]!;
+  let bestScore = evaluateState(applyMove(state, bestMove), state.currentPlayer);
   const deadline = performance.now() + timeBudgetMs;
 
   for (let depth = 1; depth <= maxDepth; depth++) {
@@ -274,8 +315,9 @@ function searchBestMove(
     if (!ctx.aborted && depthBestMoves.length > 0) {
       const pickIndex = Math.floor(rng() * depthBestMoves.length);
       bestMove = depthBestMoves[pickIndex] ?? depthBestMoves[0]!;
+      bestScore = depthBestScore;
       // Stop early if a forced win is found
-      if (depthBestScore >= WIN_SCORE - 100) {
+      if (depthBestScore >= FORCED_WIN_THRESHOLD) {
         break;
       }
     }
@@ -285,7 +327,7 @@ function searchBestMove(
     }
   }
 
-  return bestMove;
+  return { move: bestMove, score: bestScore };
 }
 
 export function chooseAiMove(
@@ -318,9 +360,44 @@ export function chooseAiMove(
   }
 
   if (difficulty === 'medium') {
-    return searchBestMove(state, legalMoves, 3, 350, rng);
+    return searchBestMoveWithScore(state, legalMoves, 3, 350, rng).move;
   }
 
   // Hard: iterative deepening up to depth 5 within 900ms budget
-  return searchBestMove(state, legalMoves, 5, 900, rng);
+  return searchBestMoveWithScore(state, legalMoves, 5, 900, rng).move;
+}
+
+export function computeHint(state: GameState, rng: () => number = Math.random): HintResult | null {
+  if (state.phase === 'gameOver') {
+    return null;
+  }
+
+  const legalMoves = getAllLegalMoves(state);
+  if (legalMoves.length === 0) {
+    return null;
+  }
+  if (legalMoves.length === 1) {
+    const move = legalMoves[0]!;
+    return {
+      move,
+      evaluation: evaluatePosition(applyMove(state, move)),
+    };
+  }
+
+  const { move, score } = searchBestMoveWithScore(
+    state,
+    legalMoves,
+    HINT_MAX_DEPTH,
+    HINT_TIME_BUDGET_MS,
+    rng,
+  );
+  const humanScore = state.currentPlayer === 'human' ? score : -score;
+  return {
+    move,
+    evaluation: {
+      score: humanScore,
+      humanPercent: scoreToHumanPercent(humanScore),
+      source: 'search',
+    },
+  };
 }
