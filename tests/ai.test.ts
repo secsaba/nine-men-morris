@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   chooseAiMove,
   computeHint,
@@ -272,12 +272,14 @@ describe('Position evaluation and Hint engine', () => {
     expect(smallPos).toBeGreaterThan(50);
     expect(largePos).toBeGreaterThan(smallPos);
     expect(hugeNonTerminal).toBe(96);
+    expect(scoreToHumanPercent(99_899)).toBe(96);
 
     const smallNeg = scoreToHumanPercent(-100);
     const hugeNegNonTerminal = scoreToHumanPercent(-5000);
     expect(smallNeg).toBeLessThan(50);
     expect(smallPos + smallNeg).toBe(100);
     expect(hugeNegNonTerminal).toBe(4);
+    expect(scoreToHumanPercent(-99_899)).toBe(4);
   });
 
   it('evaluates initial, advantage, and terminal states from the human perspective', () => {
@@ -468,5 +470,60 @@ describe('Position evaluation and Hint engine', () => {
     expect(hint?.move).toEqual({ type: 'move', from: 3, to: 2 });
     expect(hint?.evaluation.score).toBeLessThan(0);
     expect(hint?.evaluation.humanPercent).toBe(0);
+  });
+
+  it('falls back cleanly when search hits the deadline immediately, handles zero legal moves, and never mutates frozen input', () => {
+    const baseState = applyMove(createInitialState(), { type: 'place', to: 9 });
+    const frozenBoard = Object.freeze([...baseState.board]);
+    const frozenState: GameState = Object.freeze({
+      ...baseState,
+      board: frozenBoard,
+    });
+
+    // Immutability check under normal evaluation
+    expect(evaluatePosition(frozenState).source).toBe('heuristic');
+
+    // Simulate immediate deadline expiry on performance.now()
+    let tick = 1000;
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => {
+      const current = tick;
+      tick += 500;
+      return current;
+    });
+    try {
+      const machineHint = computeHint(frozenState, () => 0);
+      expect(machineHint).not.toBeNull();
+      expect(getAllLegalMoves(frozenState)).toContainEqual(machineHint!.move);
+      expect(Number.isFinite(machineHint!.evaluation.score)).toBe(true);
+      expect(machineHint!.evaluation.source).toBe('search');
+
+      const humanState = createInitialState();
+      const humanHint = computeHint(humanState, () => 0);
+      expect(humanHint).not.toBeNull();
+      expect(getAllLegalMoves(humanState)).toContainEqual(humanHint!.move);
+      expect(Number.isFinite(humanHint!.evaluation.score)).toBe(true);
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    // Non-gameOver state with 0 legal moves (all human pieces blocked, >3 pieces)
+    const blockedState: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'machine',
+        7: 'machine',
+        2: 'human',
+        3: 'machine',
+        4: 'human',
+        5: 'machine',
+        6: 'human',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+    expect(getAllLegalMoves(blockedState)).toEqual([]);
+    expect(computeHint(blockedState)).toBeNull();
   });
 });

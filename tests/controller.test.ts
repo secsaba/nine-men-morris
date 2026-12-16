@@ -1153,4 +1153,123 @@ describe('GameController interactions', () => {
     expect(overController.requestHint()).toBeNull();
     overController.destroy();
   });
+
+  it('keeps canRequestHint false across multi-step Machine mill+capture and handles mid-thinking undo and Machine-first newGame', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    // Placing phase: Machine ready to place on 18 for mill [16,17,18] and capture a Human stone
+    const setup: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        7: 'human',
+        12: 'human',
+        16: 'machine',
+        17: 'machine',
+        19: 'machine',
+      }),
+      phase: 'placing',
+      currentPlayer: 'machine',
+      unplaced: { human: 5, machine: 6 },
+    };
+
+    const controller = new GameController({
+      initialState: setup,
+      initialDifficulty: 'medium',
+      aiDelayMs: 50,
+      aiCaptureDelayMs: 60,
+      onRender: (view) => views.push(view),
+    });
+
+    // Step 1: Machine thinking before mill placement
+    expect(views.at(-1)!.canRequestHint).toBe(false);
+    expect(controller.requestHint()).toBeNull();
+
+    // Step 2: Machine places 18 -> pendingCapture (still Machine thinking)
+    vi.advanceTimersByTime(50);
+    const afterMillPlace = views.at(-1)!;
+    expect(afterMillPlace.game.pendingCapture).toBe(true);
+    expect(afterMillPlace.canRequestHint).toBe(false);
+    expect(controller.requestHint()).toBeNull();
+
+    // Step 3: Machine executes follow-up capture -> Human turn resumes
+    vi.advanceTimersByTime(60);
+    const afterCapture = views.at(-1)!;
+    expect(afterCapture.game.currentPlayer).toBe('human');
+    expect(afterCapture.canRequestHint).toBe(true);
+    expect(afterCapture.evaluation.score).toBeLessThan(0);
+
+    // Mid-thinking undo: Human places on an empty node, Machine starts thinking, Undo cancels timer & restores evaluation
+    const evalBeforeMove = afterCapture.evaluation;
+    const emptyNode = afterCapture.game.board.findIndex((cell) => cell === null);
+    controller.selectNode(emptyNode);
+    expect(views.at(-1)!.isMachineThinking).toBe(true);
+    expect(views.at(-1)!.canRequestHint).toBe(false);
+
+    controller.undo();
+    vi.advanceTimersByTime(200);
+    expect(views.at(-1)!.isMachineThinking).toBe(false);
+    expect(views.at(-1)!.canRequestHint).toBe(true);
+    expect(views.at(-1)!.evaluation).toEqual(evalBeforeMove);
+
+    // Machine-first newGame starts with canRequestHint: false
+    controller.setFirstPlayer('machine');
+    controller.newGame();
+    expect(views.at(-1)!.canRequestHint).toBe(false);
+    expect(controller.requestHint()).toBeNull();
+    controller.destroy();
+  });
+
+  it('preserves activeHint and evaluation on invalid clicks and settings changes, and clears after pending capture', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const pendingCaptureState: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        2: 'human',
+        12: 'human',
+        8: 'machine',
+        10: 'machine',
+        14: 'machine',
+        16: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      pendingCapture: true,
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    const controller = new GameController({
+      initialState: pendingCaptureState,
+      aiDelayMs: 50,
+      onRender: (view) => views.push(view),
+    });
+
+    const hint = controller.requestHint();
+    expect(hint?.move.type).toBe('capture');
+    const refinedEval = views.at(-1)!.evaluation;
+
+    // Invalid click on own node or empty node must preserve activeHint and refined evaluation
+    controller.selectNode(0);
+    controller.selectNode(23);
+    expect(views.at(-1)!.activeHint).toEqual(hint);
+    expect(views.at(-1)!.evaluation).toEqual(refinedEval);
+
+    // Settings changes preserve both activeHint and refined evaluation
+    controller.setDifficulty('hard');
+    controller.setTheme('slate');
+    expect(views.at(-1)!.activeHint).toEqual(hint);
+    expect(views.at(-1)!.evaluation).toEqual(refinedEval);
+
+    // Valid capture clears activeHint and updates evaluation
+    if (hint?.move.type === 'capture') {
+      controller.selectNode(hint.move.target);
+    }
+    expect(views.at(-1)!.activeHint).toBeNull();
+    expect(views.at(-1)!.evaluation.source).toBe('heuristic');
+    controller.destroy();
+  });
 });

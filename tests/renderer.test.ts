@@ -1497,10 +1497,37 @@ describe('renderer (DOM)', () => {
     expect(evalBar?.getAttribute('aria-valuetext')).toBe('Even');
 
     const humanRect = evalBar?.querySelector<SVGRectElement>('.eval-bar-human');
+    const evalSvg = evalBar?.querySelector<SVGSVGElement>('.eval-bar-svg');
+    const midline = evalBar?.querySelector<SVGLineElement>('.eval-bar-midline');
     const readout = evalBar?.querySelector<HTMLElement>('.eval-bar-readout');
+    expect(evalSvg?.getAttribute('aria-hidden')).toBe('true');
+    expect(midline?.getAttribute('x1')).toBe('50');
+    expect(midline?.getAttribute('x2')).toBe('50');
     expect(humanRect?.getAttribute('width')).toBe('50');
     expect(readout?.textContent).toBe('Even');
     expect(root.querySelector('[style]')).toBeNull();
+
+    // Near-even boundary: ±14 -> Even, ±15 -> You/Machine +0.2, ±99_899 -> not Winning
+    renderApp(
+      root,
+      makeView({ game, evaluation: { score: 14, humanPercent: 52, source: 'heuristic' } }),
+      callbacks,
+    );
+    expect(readout?.textContent).toBe('Even');
+
+    renderApp(
+      root,
+      makeView({ game, evaluation: { score: -15, humanPercent: 48, source: 'heuristic' } }),
+      callbacks,
+    );
+    expect(readout?.textContent).toBe('Machine +0.1');
+
+    renderApp(
+      root,
+      makeView({ game, evaluation: { score: 99_899, humanPercent: 96, source: 'search' } }),
+      callbacks,
+    );
+    expect(readout?.textContent).not.toContain('Winning');
 
     const initialBoardSvg = root.querySelector('.board-svg');
 
@@ -1621,7 +1648,7 @@ describe('renderer (DOM)', () => {
     hintBtn?.click();
     expect(callbacks.onRequestHint).toHaveBeenCalledTimes(1);
 
-    // Place hint overlay + status notation
+    // Place hint overlay + exact SVG coordinates + status notation
     renderApp(
       root,
       makeView({
@@ -1634,10 +1661,16 @@ describe('renderer (DOM)', () => {
       callbacks,
     );
     expect(hintBtn?.getAttribute('aria-pressed')).toBe('true');
-    expect(root.querySelector('.hint-layer .hint-ring')).not.toBeNull();
+    const placeLayer = root.querySelector('.hint-layer');
+    expect(placeLayer?.getAttribute('aria-hidden')).toBe('true');
+    const placeRing = root.querySelector('.hint-layer .hint-ring');
+    expect(placeRing?.getAttribute('cx')).toBe(String(NODE_COORDS[1]!.x));
+    expect(placeRing?.getAttribute('cy')).toBe(String(NODE_COORDS[1]!.y));
+    expect(root.querySelector('.status-main')?.textContent).toBe('Your turn — place a piece');
     expect(root.querySelector('.status-hint')?.textContent).toBe('Suggested: place at d7');
+    expect(root.querySelector('[style]')).toBeNull();
 
-    // Slide move hint overlay + status notation
+    // Slide move hint overlay + exact SVG coordinates + status notation
     const movingGame: GameState = {
       ...game,
       phase: 'moving',
@@ -1659,10 +1692,19 @@ describe('renderer (DOM)', () => {
       }),
       callbacks,
     );
-    expect(root.querySelector('.hint-layer .hint-line')).not.toBeNull();
-    expect(root.querySelector('.hint-layer .hint-origin')).not.toBeNull();
-    expect(root.querySelector('.hint-layer .hint-ring')).not.toBeNull();
+    const hintLine = root.querySelector('.hint-layer .hint-line');
+    const hintOrigin = root.querySelector('.hint-layer .hint-origin');
+    const hintDest = root.querySelector('.hint-layer .hint-ring');
+    expect(hintLine?.getAttribute('x1')).toBe(String(NODE_COORDS[1]!.x));
+    expect(hintLine?.getAttribute('y1')).toBe(String(NODE_COORDS[1]!.y));
+    expect(hintLine?.getAttribute('x2')).toBe(String(NODE_COORDS[9]!.x));
+    expect(hintLine?.getAttribute('y2')).toBe(String(NODE_COORDS[9]!.y));
+    expect(hintOrigin?.getAttribute('cx')).toBe(String(NODE_COORDS[1]!.x));
+    expect(hintOrigin?.getAttribute('cy')).toBe(String(NODE_COORDS[1]!.y));
+    expect(hintDest?.getAttribute('cx')).toBe(String(NODE_COORDS[9]!.x));
+    expect(hintDest?.getAttribute('cy')).toBe(String(NODE_COORDS[9]!.y));
     expect(root.querySelector('.status-hint')?.textContent).toBe('Suggested: move d7–d6');
+    expect(root.querySelector('[style]')).toBeNull();
 
     // Fly move hint status notation (human has 3 pieces)
     const flyingGame: GameState = {
@@ -1685,8 +1727,9 @@ describe('renderer (DOM)', () => {
       callbacks,
     );
     expect(root.querySelector('.status-hint')?.textContent).toBe('Suggested: fly d7–e4');
+    expect(root.querySelector('[style]')).toBeNull();
 
-    // Capture hint overlay + status notation
+    // Capture hint overlay + exact SVG coordinates + status notation
     const captureGame: GameState = {
       ...movingGame,
       pendingCapture: true,
@@ -1703,22 +1746,41 @@ describe('renderer (DOM)', () => {
       }),
       callbacks,
     );
-    expect(root.querySelector('.hint-layer .hint-capture-ring')).not.toBeNull();
+    const capRing = root.querySelector('.hint-layer .hint-capture-ring');
+    expect(capRing?.getAttribute('cx')).toBe(String(NODE_COORDS[8]!.x));
+    expect(capRing?.getAttribute('cy')).toBe(String(NODE_COORDS[8]!.y));
     expect(root.querySelector('.status-hint')?.textContent).toBe('Suggested: capture ×b6');
+    expect(root.querySelector('[style]')).toBeNull();
 
-    // Disabled during Machine turn
+    // Disabled during Machine turn and gameOver; aria-pressed resets to false
     renderApp(root, makeView({ game, isMachineThinking: true, canRequestHint: false }), callbacks);
+    expect(hintBtn?.disabled).toBe(true);
+    expect(hintBtn?.getAttribute('aria-pressed')).toBe('false');
+
+    const overGame: GameState = {
+      ...game,
+      phase: 'gameOver',
+      result: { kind: 'win', winner: 'human', reason: 'insufficient-pieces' },
+    };
+    renderApp(root, makeView({ game: overGame, canRequestHint: false }), callbacks);
     expect(hintBtn?.disabled).toBe(true);
     expect(root.querySelector('[style]')).toBeNull();
   });
 
-  it('wires Hint button through bootstrap() without replaying piece animations and clears on move', () => {
+  it('wires Hint button through bootstrap() without replaying piece animations after a real move and clears on move', () => {
     vi.useFakeTimers();
     const controller = bootstrap(root);
     expect(controller).not.toBeNull();
 
+    // Play a real move and let Machine reply so game.lastMove is non-null
+    const firstNode = root.querySelector<SVGGElement>('[data-node="0"]');
+    firstNode?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    vi.advanceTimersByTime(400);
+
+    // Now request Hint after a real move -> must NOT replay .stone-visual--placed animation
     const hintBtn = root.querySelector<HTMLButtonElement>('[data-action="hint"]');
     expect(hintBtn).not.toBeNull();
+    expect(hintBtn?.disabled).toBe(false);
     hintBtn?.click();
 
     expect(hintBtn?.getAttribute('aria-pressed')).toBe('true');
@@ -1727,10 +1789,11 @@ describe('renderer (DOM)', () => {
     expect(root.querySelector('.stone-visual--placed')).toBeNull();
     expect(root.querySelector('[style]')).toBeNull();
 
-    // Playing a move clears the hint overlay
-    const firstNode = root.querySelector<SVGGElement>('[data-node="0"]');
-    firstNode?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    // Playing another move clears the hint overlay and resets aria-pressed
+    const nextEmpty = root.querySelector<SVGGElement>('.node-group--interactive[data-node]');
+    nextEmpty?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(root.querySelector('.hint-layer')).toBeNull();
+    expect(hintBtn?.getAttribute('aria-pressed')).toBe('false');
     expect(hintBtn?.disabled).toBe(true);
 
     controller?.destroy();
