@@ -46,11 +46,11 @@ src/engine/ai.ts + src/engine/notation.ts (evaluatePosition, computeHint, format
 
 ### Phase 2: Advantage Bar & Hint UI
 - [x] Task 3: Add always-visible, CSP-safe SVG Advantage Bar (`src/ui/renderer.ts`, `src/styles/main.css`) with DOM tests
-- [ ] Task 4: Add header Hint button, SVG board hint overlays, status prompt, legend swatch, and bootstrap wiring (`src/ui/controls.ts`, `src/ui/renderer.ts`, `src/styles/main.css`, `src/main.ts`) with DOM tests
+- [x] Task 4: Add header Hint button, SVG board hint overlays, status prompt, legend swatch, and bootstrap wiring (`src/ui/controls.ts`, `src/ui/renderer.ts`, `src/styles/main.css`, `src/main.ts`) with DOM tests
 
 ### Checkpoint: Phase 2
-- [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
-- [ ] Zero inline `style=` attributes; board focus and piece motion animations are unaffected by Hint or Advantage Bar updates
+- [x] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
+- [x] Zero inline `style=` attributes; board focus and piece motion animations are unaffected by Hint or Advantage Bar updates
 
 ### Phase 3: Spec Closure & Final Verification
 - [ ] Task 5: Fold changes into `SPEC.md`, mark `spec/SPEC-hint-evaluation.md` implemented, update `spec/BACKLOG.md`, and run full verification

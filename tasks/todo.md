@@ -90,14 +90,14 @@ Plan: `tasks/plan.md`
 **Description:** Add `onRequestHint` to `TopBarCallbacks` / `RendererCallbacks` and `canRequestHint` / `hasActiveHint` to `TopBarState` (`src/ui/controls.ts`, `src/ui/renderer.ts`). Render the keyboard-accessible `.hint-btn` (`data-action="hint"`, `aria-pressed`, `disabled`, inline SVG lightbulb icon + `Hint` label) in `.controls-group` and wire `onRequestHint` in `src/main.ts`. In `src/ui/renderer.ts`, include `activeHint` in `isSameArena(...)`, render a `.hint-layer` SVG overlay for `place` (ring at `to`), `move`/`fly` (dashed `.hint-line` + `.hint-origin` + `.hint-ring`), and `capture` (`.hint-capture-ring` at `target`), display the suggested move notation in `.status-hint` (`Suggested: place at d7`, `Suggested: move d7–d6`, `Suggested: fly d7–g4`, `Suggested: capture ×g4`), and add a **Suggested move** swatch to `.legend`. Add `--accent-hint` / `--accent-hint-soft` tokens across all 4 themes + OS dark-mode fallback and `@media (prefers-reduced-motion: reduce)` guards in `src/styles/main.css`. Add comprehensive DOM tests in `tests/renderer.test.ts`.
 
 **Acceptance criteria:**
-- [ ] Header Hint button (`data-action="hint"`) renders with accurate `disabled` and `aria-pressed`, triggers `onRequestHint` via click/keyboard, and is wired in `bootstrap()`
-- [ ] Board SVG renders distinct hint overlays for `place`, `move`/`fly`, and `capture` hints without replaying piece motion animations
-- [ ] Status banner `.status-hint` displays the formatted suggested move notation when `activeHint` is active, and `.legend` includes the Suggested move swatch
-- [ ] Zero inline `style=` attributes; `@media (prefers-reduced-motion: reduce)` suppresses hint pulse animation while keeping static rings/lines visible
+- [x] Header Hint button (`data-action="hint"`) renders with accurate `disabled` and `aria-pressed`, triggers `onRequestHint` via click/keyboard, and is wired in `bootstrap()`
+- [x] Board SVG renders distinct hint overlays for `place`, `move`/`fly`, and `capture` hints without replaying piece motion animations
+- [x] Status banner `.status-hint` displays the formatted suggested move notation when `activeHint` is active, and `.legend` includes the Suggested move swatch
+- [x] Zero inline `style=` attributes; `@media (prefers-reduced-motion: reduce)` suppresses hint pulse animation while keeping static rings/lines visible
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts`
-- [ ] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
+- [x] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts`
+- [x] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
 
 **Dependencies:** Task 3
 
@@ -113,8 +113,8 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: Phase 2 (After Tasks 3–4)
-- [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
-- [ ] Advantage Bar, Hint button, SVG hint overlays, and strict CSP compliance are verified
+- [x] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
+- [x] Advantage Bar, Hint button, SVG hint overlays, and strict CSP compliance are verified
 
 ---
 

@@ -40,6 +40,7 @@ function makeCallbacks(overrides: Partial<RendererCallbacks> = {}): RendererCall
     onFirstPlayerChange: vi.fn(),
     onThemeChange: vi.fn(),
     onToggleMute: vi.fn(),
+    onRequestHint: vi.fn(),
     onUndo: vi.fn(),
     onNewGame: vi.fn(),
     ...overrides,
@@ -1301,6 +1302,7 @@ describe('renderer (DOM)', () => {
       onFirstPlayerChange: (player) => controller?.setFirstPlayer(player),
       onThemeChange: (theme) => controller?.setTheme(theme),
       onToggleMute: () => controller?.toggleMute(),
+      onRequestHint: () => controller?.requestHint(),
       onUndo: () => controller?.undo(),
       onNewGame: () => controller?.newGame(),
     };
@@ -1575,5 +1577,135 @@ describe('renderer (DOM)', () => {
     expect(readout?.textContent).toBe('Machine wins');
     expect(humanRect?.getAttribute('width')).toBe('0');
     expect(root.querySelector('[style]')).toBeNull();
+  });
+
+  it('renders header Hint button, SVG board hint overlays for place/move/fly/capture, status notation, and legend swatch', () => {
+    const callbacks = makeCallbacks();
+    const game = createInitialState();
+    renderApp(root, makeView({ game }), callbacks);
+
+    const hintBtn = root.querySelector<HTMLButtonElement>('[data-action="hint"]');
+    expect(hintBtn).not.toBeNull();
+    expect(hintBtn?.type).toBe('button');
+    expect(hintBtn?.disabled).toBe(false);
+    expect(hintBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(root.querySelector('.legend-swatch--hint')).not.toBeNull();
+
+    hintBtn?.click();
+    expect(callbacks.onRequestHint).toHaveBeenCalledTimes(1);
+
+    // Place hint overlay + status notation
+    renderApp(
+      root,
+      makeView({
+        game,
+        activeHint: {
+          move: { type: 'place', to: 1 },
+          evaluation: { score: 20, humanPercent: 53, source: 'search' },
+        },
+      }),
+      callbacks,
+    );
+    expect(hintBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('.hint-layer .hint-ring')).not.toBeNull();
+    expect(root.querySelector('.status-hint')?.textContent).toBe('Suggested: place at d7');
+
+    // Slide move hint overlay + status notation
+    const movingGame: GameState = {
+      ...game,
+      phase: 'moving',
+      unplaced: { human: 0, machine: 0 },
+      board: game.board.map((_, idx) => {
+        if (idx === 1 || idx === 4 || idx === 6 || idx === 12) return 'human';
+        if (idx === 8 || idx === 10 || idx === 14 || idx === 16) return 'machine';
+        return null;
+      }),
+    };
+    renderApp(
+      root,
+      makeView({
+        game: movingGame,
+        activeHint: {
+          move: { type: 'move', from: 1, to: 9 },
+          evaluation: { score: 35, humanPercent: 56, source: 'search' },
+        },
+      }),
+      callbacks,
+    );
+    expect(root.querySelector('.hint-layer .hint-line')).not.toBeNull();
+    expect(root.querySelector('.hint-layer .hint-origin')).not.toBeNull();
+    expect(root.querySelector('.hint-layer .hint-ring')).not.toBeNull();
+    expect(root.querySelector('.status-hint')?.textContent).toBe('Suggested: move d7–d6');
+
+    // Fly move hint status notation (human has 3 pieces)
+    const flyingGame: GameState = {
+      ...movingGame,
+      board: game.board.map((_, idx) => {
+        if (idx === 1 || idx === 4 || idx === 6) return 'human';
+        if (idx === 8 || idx === 10 || idx === 14 || idx === 16) return 'machine';
+        return null;
+      }),
+    };
+    renderApp(
+      root,
+      makeView({
+        game: flyingGame,
+        activeHint: {
+          move: { type: 'move', from: 1, to: 19 },
+          evaluation: { score: 15, humanPercent: 52, source: 'search' },
+        },
+      }),
+      callbacks,
+    );
+    expect(root.querySelector('.status-hint')?.textContent).toBe('Suggested: fly d7–e4');
+
+    // Capture hint overlay + status notation
+    const captureGame: GameState = {
+      ...movingGame,
+      pendingCapture: true,
+    };
+    renderApp(
+      root,
+      makeView({
+        game: captureGame,
+        capturableNodes: [8, 10, 14, 16],
+        activeHint: {
+          move: { type: 'capture', target: 8 },
+          evaluation: { score: 120, humanPercent: 69, source: 'search' },
+        },
+      }),
+      callbacks,
+    );
+    expect(root.querySelector('.hint-layer .hint-capture-ring')).not.toBeNull();
+    expect(root.querySelector('.status-hint')?.textContent).toBe('Suggested: capture ×b6');
+
+    // Disabled during Machine turn
+    renderApp(root, makeView({ game, isMachineThinking: true, canRequestHint: false }), callbacks);
+    expect(hintBtn?.disabled).toBe(true);
+    expect(root.querySelector('[style]')).toBeNull();
+  });
+
+  it('wires Hint button through bootstrap() without replaying piece animations and clears on move', () => {
+    vi.useFakeTimers();
+    const controller = bootstrap(root);
+    expect(controller).not.toBeNull();
+
+    const hintBtn = root.querySelector<HTMLButtonElement>('[data-action="hint"]');
+    expect(hintBtn).not.toBeNull();
+    hintBtn?.click();
+
+    expect(hintBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('.hint-layer')).not.toBeNull();
+    expect(root.querySelector('.status-hint')?.textContent).toContain('Suggested:');
+    expect(root.querySelector('.stone-visual--placed')).toBeNull();
+    expect(root.querySelector('[style]')).toBeNull();
+
+    // Playing a move clears the hint overlay
+    const firstNode = root.querySelector<SVGGElement>('[data-node="0"]');
+    firstNode?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(root.querySelector('.hint-layer')).toBeNull();
+    expect(hintBtn?.disabled).toBe(true);
+
+    controller?.destroy();
   });
 });

@@ -1,5 +1,6 @@
 import type { HintResult, PositionEvaluation } from '../engine/ai';
 import { ALL_NODES, BOARD_SEGMENTS, NODE_COORDS, NODE_LABELS, type Mill } from '../engine/board';
+import { formatSingleMoveNotation } from '../engine/notation';
 import { canPlayerFly, countPiecesOnBoard, getMillsAtNode } from '../engine/rules';
 import type {
   Cell,
@@ -38,6 +39,7 @@ export interface RendererCallbacks {
   readonly onFirstPlayerChange: (player: Player) => void;
   readonly onThemeChange: (theme: ThemeId) => void;
   readonly onToggleMute: () => void;
+  readonly onRequestHint: () => void;
   readonly onUndo: () => void;
   readonly onNewGame: () => void;
 }
@@ -55,12 +57,25 @@ function svgEl<K extends keyof SVGElementTagNameMap>(
   return el;
 }
 
+function formatHintPrompt(game: GameState, hint: HintResult): string {
+  const { move } = hint;
+  const notation = formatSingleMoveNotation(move);
+  if (move.type === 'place') {
+    return `Suggested: place at ${notation}`;
+  }
+  if (move.type === 'capture') {
+    return `Suggested: capture ${notation}`;
+  }
+  const verb = canPlayerFly(game, 'human') ? 'fly' : 'move';
+  return `Suggested: ${verb} ${notation}`;
+}
+
 function getStatusText(view: ViewState): {
   readonly primary: string;
   readonly hint: string;
   readonly dotClass: string;
 } {
-  const { game, isMachineThinking } = view;
+  const { game, isMachineThinking, activeHint } = view;
 
   if (game.result !== null) {
     if (game.result.kind === 'draw') {
@@ -103,7 +118,7 @@ function getStatusText(view: ViewState): {
   if (game.pendingCapture) {
     return {
       primary: 'Mill formed! Remove a Machine piece',
-      hint: 'Click any highlighted dark stone',
+      hint: activeHint ? formatHintPrompt(game, activeHint) : 'Click any highlighted dark stone',
       dotClass: 'status-dot--capture',
     };
   }
@@ -111,7 +126,9 @@ function getStatusText(view: ViewState): {
   if (game.phase === 'placing') {
     return {
       primary: 'Your turn — place a piece',
-      hint: `${game.unplaced.human} remaining to place`,
+      hint: activeHint
+        ? formatHintPrompt(game, activeHint)
+        : `${game.unplaced.human} remaining to place`,
       dotClass: 'status-dot--human',
     };
   }
@@ -122,14 +139,20 @@ function getStatusText(view: ViewState): {
       primary: flying
         ? 'Your turn — fly to any highlighted spot'
         : 'Your turn — choose a highlighted destination',
-      hint: 'Click a green spot to move, or click your stone again to cancel',
+      hint: activeHint
+        ? formatHintPrompt(game, activeHint)
+        : 'Click a green spot to move, or click your stone again to cancel',
       dotClass: 'status-dot--human',
     };
   }
 
   return {
     primary: flying ? 'Your turn — select a piece to fly' : 'Your turn — select a piece to move',
-    hint: flying ? '3 pieces left: you may jump to any empty spot' : 'Slide along any board line',
+    hint: activeHint
+      ? formatHintPrompt(game, activeHint)
+      : flying
+        ? '3 pieces left: you may jump to any empty spot'
+        : 'Slide along any board line',
     dotClass: 'status-dot--human',
   };
 }
@@ -434,6 +457,66 @@ function renderMachineMoveMarkers(lastMove: LastMove, board: readonly Cell[]): S
   return markerGroup;
 }
 
+function renderHintMarkers(hint: HintResult): SVGGElement {
+  const group = svgEl('g', { class: 'hint-layer', 'aria-hidden': 'true' });
+  const { move } = hint;
+
+  if (move.type === 'place') {
+    const pt = NODE_COORDS[move.to]!;
+    group.appendChild(
+      svgEl('circle', {
+        cx: pt.x,
+        cy: pt.y,
+        r: 20,
+        class: 'hint-ring',
+      }),
+    );
+    return group;
+  }
+
+  if (move.type === 'capture') {
+    const pt = NODE_COORDS[move.target]!;
+    group.appendChild(
+      svgEl('circle', {
+        cx: pt.x,
+        cy: pt.y,
+        r: 24,
+        class: 'hint-capture-ring',
+      }),
+    );
+    return group;
+  }
+
+  const fromPt = NODE_COORDS[move.from]!;
+  const toPt = NODE_COORDS[move.to]!;
+  group.appendChild(
+    svgEl('line', {
+      x1: fromPt.x,
+      y1: fromPt.y,
+      x2: toPt.x,
+      y2: toPt.y,
+      class: 'hint-line',
+    }),
+  );
+  group.appendChild(
+    svgEl('circle', {
+      cx: fromPt.x,
+      cy: fromPt.y,
+      r: 22,
+      class: 'hint-origin',
+    }),
+  );
+  group.appendChild(
+    svgEl('circle', {
+      cx: toPt.x,
+      cy: toPt.y,
+      r: 20,
+      class: 'hint-ring',
+    }),
+  );
+  return group;
+}
+
 function renderBoardSvg(
   view: ViewState,
   onNodeSelect: (node: NodeId) => void,
@@ -641,6 +724,11 @@ function renderBoardSvg(
     svg.appendChild(group);
   }
 
+  // 4b. Suggested hint overlay (rendered above nodes, pointer-events: none)
+  if (view.activeHint !== null) {
+    svg.appendChild(renderHintMarkers(view.activeHint));
+  }
+
   // 5. Top-level animation layer for transient moving/captured stones (above nodes, preserves Tab order)
   const startAnimation =
     !reducedMotion && transition !== null
@@ -657,6 +745,7 @@ interface ArenaSnapshot {
   readonly legalDestinations: readonly NodeId[];
   readonly capturableNodes: readonly NodeId[];
   readonly isMachineThinking: boolean;
+  readonly activeHint: HintResult | null;
 }
 
 function detectMoveTransition(prev: ArenaSnapshot | null, view: ViewState): MoveTransition | null {
@@ -744,6 +833,7 @@ function isSameArena(prev: ArenaSnapshot | null, view: ViewState): boolean {
     prev.game === view.game &&
     prev.selectedNode === view.selectedNode &&
     prev.isMachineThinking === view.isMachineThinking &&
+    prev.activeHint === view.activeHint &&
     sameNodeList(prev.legalDestinations, view.legalDestinations) &&
     sameNodeList(prev.capturableNodes, view.capturableNodes)
   );
@@ -906,6 +996,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   legend.append(
     createLegendItem('legend-swatch--selected', 'Selected piece'),
     createLegendItem('legend-swatch--legal', 'Possible moves'),
+    createLegendItem('legend-swatch--hint', 'Suggested move'),
     createLegendItem('legend-swatch--mill', 'Formed mill'),
     createLegendItem('legend-swatch--machine', "Machine's last move"),
     createLegendItem('legend-swatch--capture', 'Capturable / taken'),
@@ -925,7 +1016,15 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   const shell = SHELL_CACHE.get(root) ?? mountShell(root, callbacks);
   shell.callbacks = callbacks;
 
-  updateTopBar(shell.topBar, view);
+  updateTopBar(shell.topBar, {
+    difficulty: view.difficulty,
+    firstPlayer: view.firstPlayer,
+    theme: view.theme,
+    isMuted: view.isMuted,
+    canRequestHint: view.canRequestHint,
+    hasActiveHint: view.activeHint !== null,
+    canUndo: view.canUndo,
+  });
 
   // Update persistent aria-live status banner in place
   const status = getStatusText(view);
@@ -974,6 +1073,7 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
       legalDestinations: view.legalDestinations,
       capturableNodes: view.capturableNodes,
       isMachineThinking: view.isMachineThinking,
+      activeHint: view.activeHint,
     };
     restoreBoardFocus(shell, view);
   }

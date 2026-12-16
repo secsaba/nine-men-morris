@@ -36,6 +36,7 @@ export function bootstrap(root: HTMLElement | null): GameController | null {
             saveMuted(nextMuted);
           }
         },
+        onRequestHint: () => controller?.requestHint(),
         onUndo: () => controller?.undo(),
         onNewGame: () => controller?.newGame(),
       });

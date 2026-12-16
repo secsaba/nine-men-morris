@@ -19,6 +19,7 @@ export interface TopBarCallbacks {
   readonly onFirstPlayerChange: (player: Player) => void;
   readonly onThemeChange: (theme: ThemeId) => void;
   readonly onToggleMute: () => void;
+  readonly onRequestHint: () => void;
   readonly onUndo: () => void;
   readonly onNewGame: () => void;
 }
@@ -28,6 +29,8 @@ export interface TopBarState {
   readonly firstPlayer: Player;
   readonly theme: ThemeId;
   readonly isMuted: boolean;
+  readonly canRequestHint: boolean;
+  readonly hasActiveHint: boolean;
   readonly canUndo: boolean;
 }
 
@@ -38,6 +41,7 @@ export interface TopBarRefs {
   readonly themeSelect: HTMLSelectElement;
   readonly muteButton: HTMLButtonElement;
   readonly muteLabel: HTMLSpanElement;
+  readonly hintButton: HTMLButtonElement;
   readonly undoButton: HTMLButtonElement;
 }
 
@@ -117,6 +121,39 @@ function createMuteButton(getCallbacks: () => TopBarCallbacks): {
   return { button, label };
 }
 
+function createHintButton(getCallbacks: () => TopBarCallbacks): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'hint-btn';
+  button.setAttribute('data-action', 'hint');
+  button.setAttribute('aria-pressed', 'false');
+
+  const icon = svgEl('svg', {
+    class: 'hint-icon',
+    viewBox: '0 0 24 24',
+    width: 15,
+    height: 15,
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 2,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  });
+  icon.appendChild(
+    svgEl('path', {
+      d: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z',
+    }),
+  );
+
+  const label = document.createElement('span');
+  label.textContent = 'Hint';
+
+  button.append(icon, label);
+  button.addEventListener('click', () => getCallbacks().onRequestHint());
+  return button;
+}
+
 export function createTopBar(getCallbacks: () => TopBarCallbacks): TopBarRefs {
   const topBar = document.createElement('header');
   topBar.className = 'top-bar';
@@ -185,6 +222,7 @@ export function createTopBar(getCallbacks: () => TopBarCallbacks): TopBarRefs {
 
   const { group: themeGroup, select: themeSelect } = createThemeControl(getCallbacks);
   const { button: muteButton, label: muteLabel } = createMuteButton(getCallbacks);
+  const hintButton = createHintButton(getCallbacks);
 
   const undoButton = document.createElement('button');
   undoButton.type = 'button';
@@ -200,7 +238,15 @@ export function createTopBar(getCallbacks: () => TopBarCallbacks): TopBarRefs {
   newGameBtn.setAttribute('data-action', 'new-game');
   newGameBtn.addEventListener('click', () => getCallbacks().onNewGame());
 
-  controls.append(diffGroup, firstPlayerGroup, themeGroup, muteButton, undoButton, newGameBtn);
+  controls.append(
+    diffGroup,
+    firstPlayerGroup,
+    themeGroup,
+    muteButton,
+    hintButton,
+    undoButton,
+    newGameBtn,
+  );
   topBar.append(titleGroup, controls);
 
   return {
@@ -210,6 +256,7 @@ export function createTopBar(getCallbacks: () => TopBarCallbacks): TopBarRefs {
     themeSelect,
     muteButton,
     muteLabel,
+    hintButton,
     undoButton,
   };
 }
@@ -224,5 +271,7 @@ export function updateTopBar(refs: TopBarRefs, state: TopBarState): void {
   refs.themeSelect.value = state.theme;
   refs.muteButton.setAttribute('aria-pressed', String(state.isMuted));
   refs.muteLabel.textContent = state.isMuted ? 'Muted' : 'Sound';
+  refs.hintButton.disabled = !state.canRequestHint;
+  refs.hintButton.setAttribute('aria-pressed', String(state.hasActiveHint));
   refs.undoButton.disabled = !state.canUndo;
 }

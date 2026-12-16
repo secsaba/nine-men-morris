@@ -26,6 +26,8 @@
   --accent-machine-move-soft: rgba(37, 99, 235, 0.16);
   --accent-mill: #a16207;
   --accent-mill-glow: rgba(217, 119, 6, 0.34);
+  --accent-hint: #7c3aed;
+  --accent-hint-soft: rgba(124, 58, 237, 0.18);
   --eval-human: #d6c5ab;
   --eval-machine: #242933;
   --eval-midline: rgba(33, 29, 24, 0.45);
@@ -71,6 +73,8 @@
   --accent-machine-move-soft: rgba(96, 165, 250, 0.22);
   --accent-mill: #facc15;
   --accent-mill-glow: rgba(250, 204, 21, 0.38);
+  --accent-hint: #c084fc;
+  --accent-hint-soft: rgba(192, 132, 252, 0.24);
   --eval-human: #e6dfd3;
   --eval-machine: #334155;
   --eval-midline: rgba(15, 20, 28, 0.7);
@@ -112,6 +116,8 @@
     --accent-machine-move-soft: rgba(96, 165, 250, 0.22);
     --accent-mill: #facc15;
     --accent-mill-glow: rgba(250, 204, 21, 0.38);
+    --accent-hint: #c084fc;
+    --accent-hint-soft: rgba(192, 132, 252, 0.24);
     --eval-human: #e6dfd3;
     --eval-machine: #334155;
     --eval-midline: rgba(15, 20, 28, 0.7);
@@ -152,6 +158,8 @@
   --accent-machine-move-soft: rgba(29, 78, 216, 0.2);
   --accent-mill: #78350f;
   --accent-mill-glow: rgba(253, 224, 71, 0.55);
+  --accent-hint: #6d28d9;
+  --accent-hint-soft: rgba(109, 40, 217, 0.2);
   --eval-human: #e4cfa9;
   --eval-machine: #3b2316;
   --eval-midline: rgba(43, 26, 13, 0.45);
@@ -191,6 +199,8 @@
   --accent-machine-move-soft: rgba(29, 78, 216, 0.18);
   --accent-mill: #a16207;
   --accent-mill-glow: rgba(234, 179, 8, 0.38);
+  --accent-hint: #6d28d9;
+  --accent-hint-soft: rgba(109, 40, 217, 0.18);
   --eval-human: #cbd5e1;
   --eval-machine: #1b2738;
   --eval-midline: rgba(19, 32, 48, 0.45);
@@ -343,6 +353,7 @@ body {
 }
 
 .mute-btn,
+.hint-btn,
 .undo-btn,
 .new-game-btn {
   border: 1px solid var(--border-board);
@@ -360,15 +371,23 @@ body {
     opacity 140ms ease;
 }
 
-.mute-btn {
+.mute-btn,
+.hint-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
 }
 
-.mute-icon {
+.mute-icon,
+.hint-icon {
   flex-shrink: 0;
+}
+
+.hint-btn[aria-pressed='true'] {
+  border-color: var(--accent-hint);
+  background: var(--accent-hint-soft);
+  color: var(--text-primary);
 }
 
 .mute-btn[aria-pressed='false'] .mute-icon-slash,
@@ -381,12 +400,14 @@ body {
 }
 
 .mute-btn:hover,
+.hint-btn:hover:not(:disabled),
 .undo-btn:hover:not(:disabled),
 .new-game-btn:hover {
   background: var(--text-primary);
   color: var(--text-on-accent);
 }
 
+.hint-btn:disabled,
 .undo-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -396,6 +417,7 @@ body {
 .first-player-btn:focus-visible,
 .theme-select:focus-visible,
 .mute-btn:focus-visible,
+.hint-btn:focus-visible,
 .undo-btn:focus-visible,
 .new-game-btn:focus-visible {
   outline: 2px solid var(--accent-machine-move);
@@ -792,6 +814,41 @@ body {
   pointer-events: none;
 }
 
+/* Suggested move hint markers */
+.hint-layer {
+  pointer-events: none;
+}
+
+.hint-line {
+  stroke: var(--accent-hint);
+  stroke-width: 3.5;
+  stroke-dasharray: 7 5;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+.hint-origin {
+  fill: none;
+  stroke: var(--accent-hint);
+  stroke-width: 3;
+  stroke-dasharray: 5 4;
+}
+
+.hint-ring {
+  fill: var(--accent-hint-soft);
+  stroke: var(--accent-hint);
+  stroke-width: 3.5;
+  animation: pulse-ring 1.3s ease-in-out infinite;
+}
+
+.hint-capture-ring {
+  fill: var(--accent-hint-soft);
+  stroke: var(--accent-hint);
+  stroke-width: 3.5;
+  stroke-dasharray: 6 4;
+  animation: pulse-ring 1.3s ease-in-out infinite;
+}
+
 /* Move History Panel */
 .history-panel {
   background: var(--bg-surface);
@@ -907,6 +964,11 @@ body {
 .legend-swatch--legal {
   background: var(--accent-legal-soft);
   border: 2px solid var(--accent-legal);
+}
+
+.legend-swatch--hint {
+  background: var(--accent-hint-soft);
+  border: 2px solid var(--accent-hint);
 }
 
 .legend-swatch--selected {
@@ -1033,6 +1095,8 @@ body {
 
   .highlight-legal-ring,
   .highlight-capture-ring,
+  .hint-ring,
+  .hint-capture-ring,
   .mill-highlight-glow,
   .mill-stone-halo,
   .stone-visual--placed,
