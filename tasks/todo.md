@@ -66,13 +66,13 @@ Plan: `tasks/plan.md`
 **Description:** Mount a compact `.eval-bar` container between `.status-banner` and `.arena` in `mountShell()` (`src/ui/renderer.ts`) and update it in place inside `renderApp()` without triggering `.arena` re-renders. Render the visual bar using an inline `<svg class="eval-bar-svg" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">` with `<rect>` elements for Machine track and Human fill (`width="${humanPercent}"`) plus a 50% center `<line>` tick (zero inline `style=` attributes). Add `role="meter"`, `aria-label="Position advantage"`, `aria-valuemin="0"`, `aria-valuemax="100"`, `aria-valuenow`, and `aria-valuetext`, along with `You` / formatted score readout (`Even`, `You +X.X`, `Machine +X.X`, `You — Winning`, `Machine — Winning`, `You win`, `Machine wins`, `Draw`) / `Machine` labels. Add theme-tokenized `--eval-human`, `--eval-machine`, and `--eval-midline` styles across all 4 themes + OS dark-mode fallback in `src/styles/main.css`. Add DOM tests in `tests/renderer.test.ts`.
 
 **Acceptance criteria:**
-- [ ] Advantage Bar renders above `.arena` with accurate `role="meter"` ARIA attributes, SVG `<rect width>` matching `humanPercent`, and formatted score readout
-- [ ] Zero inline `style=` attributes exist on the Advantage Bar or its children
-- [ ] Updating `evaluation` updates `.eval-bar` in place without re-rendering `.arena` or disturbing board focus
+- [x] Advantage Bar renders above `.arena` with accurate `role="meter"` ARIA attributes, SVG `<rect width>` matching `humanPercent`, and formatted score readout
+- [x] Zero inline `style=` attributes exist on the Advantage Bar or its children
+- [x] Updating `evaluation` updates `.eval-bar` in place without re-rendering `.arena` or disturbing board focus
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/renderer.test.ts`
-- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [x] Tests pass: `npx vitest run tests/renderer.test.ts`
+- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** Task 2
 

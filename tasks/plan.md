@@ -45,7 +45,7 @@ src/engine/ai.ts + src/engine/notation.ts (evaluatePosition, computeHint, format
 - [x] Evaluation normalization, hint search bounds, notation formatting, and controller lifecycle are verified
 
 ### Phase 2: Advantage Bar & Hint UI
-- [ ] Task 3: Add always-visible, CSP-safe SVG Advantage Bar (`src/ui/renderer.ts`, `src/styles/main.css`) with DOM tests
+- [x] Task 3: Add always-visible, CSP-safe SVG Advantage Bar (`src/ui/renderer.ts`, `src/styles/main.css`) with DOM tests
 - [ ] Task 4: Add header Hint button, SVG board hint overlays, status prompt, legend swatch, and bootstrap wiring (`src/ui/controls.ts`, `src/ui/renderer.ts`, `src/styles/main.css`, `src/main.ts`) with DOM tests
 
 ### Checkpoint: Phase 2

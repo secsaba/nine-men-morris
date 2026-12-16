@@ -1479,4 +1479,101 @@ describe('renderer (DOM)', () => {
 
     controller?.destroy();
   });
+
+  it('renders an always-visible CSP-safe SVG Advantage Bar that updates in place without re-rendering the arena', () => {
+    const callbacks = makeCallbacks();
+    const game = createInitialState();
+    renderApp(root, makeView({ game }), callbacks);
+
+    const evalBar = root.querySelector<HTMLElement>('.eval-bar');
+    expect(evalBar).not.toBeNull();
+    expect(evalBar?.getAttribute('role')).toBe('meter');
+    expect(evalBar?.getAttribute('aria-label')).toBe('Position advantage');
+    expect(evalBar?.getAttribute('aria-valuemin')).toBe('0');
+    expect(evalBar?.getAttribute('aria-valuemax')).toBe('100');
+    expect(evalBar?.getAttribute('aria-valuenow')).toBe('50');
+    expect(evalBar?.getAttribute('aria-valuetext')).toBe('Even');
+
+    const humanRect = evalBar?.querySelector<SVGRectElement>('.eval-bar-human');
+    const readout = evalBar?.querySelector<HTMLElement>('.eval-bar-readout');
+    expect(humanRect?.getAttribute('width')).toBe('50');
+    expect(readout?.textContent).toBe('Even');
+    expect(root.querySelector('[style]')).toBeNull();
+
+    const initialBoardSvg = root.querySelector('.board-svg');
+
+    // Update evaluation only (same game) -> updates in place without rebuilding .arena
+    renderApp(
+      root,
+      makeView({
+        game,
+        evaluation: { score: 125, humanPercent: 70, source: 'search' },
+      }),
+      callbacks,
+    );
+    expect(evalBar?.getAttribute('aria-valuenow')).toBe('70');
+    expect(evalBar?.getAttribute('aria-valuetext')).toBe('You +1.3');
+    expect(humanRect?.getAttribute('width')).toBe('70');
+    expect(readout?.textContent).toBe('You +1.3');
+    expect(root.querySelector('.board-svg')).toBe(initialBoardSvg);
+    expect(root.querySelector('[style]')).toBeNull();
+
+    // Machine advantage
+    renderApp(
+      root,
+      makeView({
+        game,
+        evaluation: { score: -240, humanPercent: 17, source: 'heuristic' },
+      }),
+      callbacks,
+    );
+    expect(evalBar?.getAttribute('aria-valuenow')).toBe('17');
+    expect(readout?.textContent).toBe('Machine +2.4');
+    expect(humanRect?.getAttribute('width')).toBe('17');
+
+    // Forced win
+    renderApp(
+      root,
+      makeView({
+        game,
+        evaluation: { score: 100_000, humanPercent: 100, source: 'search' },
+      }),
+      callbacks,
+    );
+    expect(readout?.textContent).toBe('You — Winning');
+    expect(humanRect?.getAttribute('width')).toBe('100');
+
+    // Terminal draw & win
+    const drawGame: GameState = {
+      ...game,
+      phase: 'gameOver',
+      result: { kind: 'draw', reason: 'fifty-move-rule' },
+    };
+    renderApp(
+      root,
+      makeView({
+        game: drawGame,
+        evaluation: { score: 0, humanPercent: 50, source: 'terminal' },
+      }),
+      callbacks,
+    );
+    expect(readout?.textContent).toBe('Draw');
+
+    const winGame: GameState = {
+      ...game,
+      phase: 'gameOver',
+      result: { kind: 'win', winner: 'machine', reason: 'no-legal-moves' },
+    };
+    renderApp(
+      root,
+      makeView({
+        game: winGame,
+        evaluation: { score: -100_000, humanPercent: 0, source: 'terminal' },
+      }),
+      callbacks,
+    );
+    expect(readout?.textContent).toBe('Machine wins');
+    expect(humanRect?.getAttribute('width')).toBe('0');
+    expect(root.querySelector('[style]')).toBeNull();
+  });
 });

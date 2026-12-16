@@ -695,11 +695,36 @@ function detectMoveTransition(prev: ArenaSnapshot | null, view: ViewState): Move
   return null;
 }
 
+const FORCED_EVAL_THRESHOLD = 99_900;
+
+function formatEvaluationReadout(game: GameState, evaluation: PositionEvaluation): string {
+  if (game.result !== null) {
+    if (game.result.kind === 'draw') {
+      return 'Draw';
+    }
+    return game.result.winner === 'human' ? 'You win' : 'Machine wins';
+  }
+  if (evaluation.score >= FORCED_EVAL_THRESHOLD) {
+    return 'You — Winning';
+  }
+  if (evaluation.score <= -FORCED_EVAL_THRESHOLD) {
+    return 'Machine — Winning';
+  }
+  if (Math.abs(evaluation.score) < 15) {
+    return 'Even';
+  }
+  const delta = (Math.abs(evaluation.score) / 100).toFixed(1);
+  return evaluation.score > 0 ? `You +${delta}` : `Machine +${delta}`;
+}
+
 interface AppShell {
   readonly topBar: TopBarRefs;
   readonly statusDot: HTMLSpanElement;
   readonly statusLabel: HTMLSpanElement;
   readonly statusHint: HTMLSpanElement;
+  readonly evalBar: HTMLDivElement;
+  readonly evalReadout: HTMLSpanElement;
+  readonly evalHumanRect: SVGRectElement;
   readonly arena: HTMLDivElement;
   readonly historyPanel: HTMLElement;
   lastArena: ArenaSnapshot | null;
@@ -801,11 +826,56 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
 
   const topBar = createTopBar(() => shell.callbacks);
 
+  const evalBar = document.createElement('div');
+  evalBar.className = 'eval-bar';
+  evalBar.setAttribute('role', 'meter');
+  evalBar.setAttribute('aria-label', 'Position advantage');
+  evalBar.setAttribute('aria-valuemin', '0');
+  evalBar.setAttribute('aria-valuemax', '100');
+  evalBar.setAttribute('aria-valuenow', '50');
+  evalBar.setAttribute('aria-valuetext', 'Even');
+
+  const evalLabels = document.createElement('div');
+  evalLabels.className = 'eval-bar-labels';
+  const evalYou = document.createElement('span');
+  evalYou.className = 'eval-bar-side';
+  evalYou.textContent = 'You';
+  const evalReadout = document.createElement('span');
+  evalReadout.className = 'eval-bar-readout';
+  evalReadout.textContent = 'Even';
+  const evalMachine = document.createElement('span');
+  evalMachine.className = 'eval-bar-side';
+  evalMachine.textContent = 'Machine';
+  evalLabels.append(evalYou, evalReadout, evalMachine);
+
+  const evalSvg = svgEl('svg', {
+    class: 'eval-bar-svg',
+    viewBox: '0 0 100 8',
+    preserveAspectRatio: 'none',
+    'aria-hidden': 'true',
+  });
+  evalSvg.appendChild(
+    svgEl('rect', { class: 'eval-bar-machine', x: 0, y: 0, width: 100, height: 8 }),
+  );
+  const evalHumanRect = svgEl('rect', {
+    class: 'eval-bar-human',
+    x: 0,
+    y: 0,
+    width: 50,
+    height: 8,
+  });
+  evalSvg.appendChild(evalHumanRect);
+  evalSvg.appendChild(svgEl('line', { class: 'eval-bar-midline', x1: 50, y1: 0, x2: 50, y2: 8 }));
+  evalBar.append(evalLabels, evalSvg);
+
   const shell: AppShell = {
     topBar,
     statusDot: document.createElement('span'),
     statusLabel: document.createElement('span'),
     statusHint: document.createElement('span'),
+    evalBar,
+    evalReadout,
+    evalHumanRect,
     arena: document.createElement('div'),
     historyPanel,
     lastArena: null,
@@ -841,7 +911,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     createLegendItem('legend-swatch--capture', 'Capturable / taken'),
   );
 
-  root.append(topBar.element, banner, shell.arena, historyPanel, legend);
+  root.append(topBar.element, banner, evalBar, shell.arena, historyPanel, legend);
   root.addEventListener('focusin', (event) => {
     if (isOutsideArenaElement(event.target, shell.arena)) {
       shell.pendingNodeFocus = null;
@@ -862,6 +932,14 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   shell.statusDot.className = `status-dot ${status.dotClass}`;
   shell.statusLabel.textContent = status.primary;
   shell.statusHint.textContent = status.hint;
+
+  // Update persistent Advantage Bar in place (CSP-safe SVG geometry)
+  const evalText = formatEvaluationReadout(view.game, view.evaluation);
+  const humanPct = String(view.evaluation.humanPercent);
+  shell.evalBar.setAttribute('aria-valuenow', humanPct);
+  shell.evalBar.setAttribute('aria-valuetext', evalText);
+  shell.evalReadout.textContent = evalText;
+  shell.evalHumanRect.setAttribute('width', humanPct);
 
   // Remember board focus across re-renders & Machine thinking transitions;
   // clear stale focus on gameOver or when focus intentionally leaves the arena.
