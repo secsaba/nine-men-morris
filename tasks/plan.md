@@ -53,12 +53,12 @@ src/engine/ai.ts + src/engine/notation.ts (evaluatePosition, computeHint, format
 - [x] Zero inline `style=` attributes; board focus and piece motion animations are unaffected by Hint or Advantage Bar updates
 
 ### Phase 3: Spec Closure & Final Verification
-- [ ] Task 5: Fold changes into `SPEC.md`, mark `spec/SPEC-hint-evaluation.md` implemented, update `spec/BACKLOG.md`, and run full verification
+- [x] Task 5: Fold changes into `SPEC.md`, mark `spec/SPEC-hint-evaluation.md` implemented, update `spec/BACKLOG.md`, and run full verification
 
 ### Checkpoint: Complete
-- [ ] All acceptance criteria in `spec/SPEC-hint-evaluation.md` satisfied
-- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
-- [ ] Ready for human review
+- [x] All acceptance criteria in `spec/SPEC-hint-evaluation.md` satisfied
+- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
+- [x] Ready for human review
 
 ## Risks and Mitigations
 

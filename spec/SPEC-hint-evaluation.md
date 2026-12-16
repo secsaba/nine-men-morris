@@ -1,6 +1,6 @@
 # Spec Delta: Hint & Move Evaluation
 
-Status: draft
+Status: implemented
 
 ## Objective
 

@@ -123,13 +123,13 @@ Plan: `tasks/plan.md`
 **Description:** Update `SPEC.md` to document the Hint button, suggested-move board/status highlights, and live Advantage Bar; set `spec/SPEC-hint-evaluation.md` header to `Status: implemented`; check off **Hint / Move Evaluation** in `spec/BACKLOG.md` with a link to `spec/SPEC-hint-evaluation.md`; and run the full verification suite.
 
 **Acceptance criteria:**
-- [ ] `SPEC.md` accurately documents the shipped Hint & Move Evaluation feature
-- [ ] `spec/SPEC-hint-evaluation.md` has `Status: implemented` and `spec/BACKLOG.md` checks off **Hint / Move Evaluation** linking to it
-- [ ] `src/engine/` remains pure/DOM-free with ≥ 90% line/branch coverage, `vite.config.ts` CSP is unchanged, and zero runtime dependencies were added
+- [x] `SPEC.md` accurately documents the shipped Hint & Move Evaluation feature
+- [x] `spec/SPEC-hint-evaluation.md` has `Status: implemented` and `spec/BACKLOG.md` checks off **Hint / Move Evaluation** linking to it
+- [x] `src/engine/` remains pure/DOM-free with ≥ 90% line/branch coverage, `vite.config.ts` CSP is unchanged, and zero runtime dependencies were added
 
 **Verification:**
-- [ ] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
-- [ ] Diff check: `git status` and `git diff --stat` confirm only expected files changed
+- [x] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
+- [x] Diff check: `git status` and `git diff --stat` confirm only expected files changed
 
 **Dependencies:** Task 4
 
@@ -143,6 +143,6 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: Complete
-- [ ] All acceptance criteria in `spec/SPEC-hint-evaluation.md` satisfied
-- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
-- [ ] Ready for human review
+- [x] All acceptance criteria in `spec/SPEC-hint-evaluation.md` satisfied
+- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
+- [x] Ready for human review

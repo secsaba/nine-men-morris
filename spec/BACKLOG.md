@@ -6,7 +6,7 @@ Pick items one by one in future sessions: create a delta spec at `spec/SPEC-<cha
 ## Gameplay & Modes
 
 - [ ] **Local 2-Player (Pass & Play)** — Play Human vs. Human on the same device, reusing the existing pure engine, undo stack, and algebraic move history.
-- [ ] **Hint / Move Evaluation** — Add a "Hint" button that runs the AI engine for the current human turn and highlights the suggested move (and optionally an advantage bar).
+- [x] **Hint / Move Evaluation** — Add a "Hint" button that runs the AI engine for the current human turn and highlights the suggested move (and optionally an advantage bar) ([`spec/SPEC-hint-evaluation.md`](SPEC-hint-evaluation.md)).
 - [ ] **Interactive Move History Replay** — Click any entry in the Move History panel (or use arrow keys) to scrub back and inspect past board states, plus copy/export the algebraic transcript.
 - [ ] **Session Persistence & Local Stats** — Persist the active game, user preferences (difficulty, first player, theme, mute), and win/loss/draw stats per difficulty in `localStorage`.
 - [ ] **Rules & Quick-Start Modal** — Lightweight, keyboard-accessible modal explaining Placement, Movement, Flying, Mills, and Draw rules.
