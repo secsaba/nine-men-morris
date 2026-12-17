@@ -1878,8 +1878,10 @@ describe('renderer (DOM)', () => {
     // Toggle coordinates off — persists to localStorage and keeps the exact same SVG & stone DOM nodes (no animation replay)
     const svgBeforeToggle = root.querySelector('.board-svg');
     const placedStoneBeforeToggle = root.querySelector('.stone-visual--placed');
+    expect(placedStoneBeforeToggle).not.toBeNull();
     coordsBtn?.click();
     expect(coordsBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(coordsBtn?.getAttribute('aria-label')).toBe('Show board coordinates');
     expect(arena?.getAttribute('data-coords')).toBe('hidden');
     expect(window.localStorage.getItem(COORDINATES_STORAGE_KEY)).toBe('false');
     expect(root.querySelector('.board-svg')).toBe(svgBeforeToggle);
@@ -1887,19 +1889,64 @@ describe('renderer (DOM)', () => {
 
     controller?.destroy();
 
-    // Fresh mount restores hidden preference from localStorage
+    // Fresh mount restores hidden preference from localStorage and persists toggling back to visible
     document.body.innerHTML = '<main id="app"></main>';
     const freshRoot = document.getElementById('app')!;
     const controller2 = bootstrap(freshRoot);
-    expect(
-      freshRoot
-        .querySelector<HTMLButtonElement>('[data-action="toggle-coords"]')
-        ?.getAttribute('aria-pressed'),
-    ).toBe('false');
-    expect(freshRoot.querySelector<HTMLElement>('.arena')?.getAttribute('data-coords')).toBe(
-      'hidden',
+    const freshCoordsBtn = freshRoot.querySelector<HTMLButtonElement>(
+      '[data-action="toggle-coords"]',
     );
+    const freshArena = freshRoot.querySelector<HTMLElement>('.arena');
+    expect(freshCoordsBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(freshArena?.getAttribute('data-coords')).toBe('hidden');
     expect(freshRoot.querySelector('[style]')).toBeNull();
+
+    freshCoordsBtn?.click();
+    expect(freshCoordsBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(freshArena?.getAttribute('data-coords')).toBe('visible');
+    expect(window.localStorage.getItem(COORDINATES_STORAGE_KEY)).toBe('true');
     controller2?.destroy();
+  });
+
+  it('keeps focus on the Coords toggle button when activated during a Machine turn', () => {
+    const callbacks = makeCallbacks();
+    const initial = createInitialState();
+
+    // Focus a board node first, then transition to Machine thinking
+    renderApp(root, makeView({ game: initial, showCoordinates: true }), callbacks);
+    const node0 = root.querySelector<SVGGElement>('[data-node="0"]');
+    node0?.focus();
+    expect(document.activeElement).toBe(node0);
+
+    renderApp(
+      root,
+      makeView({ game: initial, isMachineThinking: true, showCoordinates: true }),
+      callbacks,
+    );
+
+    // User focuses and toggles Coords while Machine is thinking — focus must stay on Coords after Machine replies
+    const coordsBtn = root.querySelector<HTMLButtonElement>('[data-action="toggle-coords"]');
+    coordsBtn?.focus();
+    expect(document.activeElement).toBe(coordsBtn);
+
+    renderApp(
+      root,
+      makeView({ game: initial, isMachineThinking: true, showCoordinates: false }),
+      callbacks,
+    );
+    expect(document.activeElement).toBe(coordsBtn);
+    expect(coordsBtn?.getAttribute('aria-pressed')).toBe('false');
+
+    const nextGame: GameState = {
+      ...initial,
+      board: initial.board.map((cell, idx) => (idx === 1 ? 'machine' : cell)),
+      unplaced: { human: 9, machine: 8 },
+    };
+    renderApp(
+      root,
+      makeView({ game: nextGame, isMachineThinking: false, showCoordinates: false }),
+      callbacks,
+    );
+    expect(document.activeElement).toBe(coordsBtn);
   });
 });

@@ -1334,4 +1334,40 @@ describe('GameController interactions', () => {
     expect(views.at(-1)!.showCoordinates).toBe(false);
     controller.destroy();
   });
+
+  it('preserves showCoordinates across undo, setFirstPlayer, newGame, and toggles safely during Machine thinking without cancelling AI timer', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      initialShowCoordinates: true,
+      aiDelayMs: 100,
+      onRender: (view) => views.push(view),
+    });
+
+    // Place a piece so Machine starts thinking
+    controller.selectNode(0);
+    expect(views.at(-1)!.isMachineThinking).toBe(true);
+
+    // Toggle coordinates off while Machine is thinking — AI timer must still fire
+    expect(controller.toggleCoordinates()).toBe(false);
+    expect(views.at(-1)!.showCoordinates).toBe(false);
+    expect(views.at(-1)!.isMachineThinking).toBe(true);
+
+    vi.advanceTimersByTime(100);
+    expect(views.at(-1)!.isMachineThinking).toBe(false);
+    expect(views.at(-1)!.history).toHaveLength(2);
+    expect(views.at(-1)!.showCoordinates).toBe(false);
+
+    // Preference persists across undo, setFirstPlayer, and newGame
+    controller.undo();
+    expect(views.at(-1)!.showCoordinates).toBe(false);
+
+    controller.setFirstPlayer('machine');
+    expect(views.at(-1)!.showCoordinates).toBe(false);
+
+    controller.newGame();
+    expect(views.at(-1)!.showCoordinates).toBe(false);
+
+    controller.destroy();
+  });
 });
