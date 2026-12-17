@@ -529,6 +529,34 @@ function renderHintMarkers(hint: HintResult): SVGGElement {
   return group;
 }
 
+function createCoordLabel(
+  text: string,
+  x: number,
+  y: number,
+  variant: 'rank' | 'file',
+): SVGTextElement {
+  const label = svgEl('text', {
+    x,
+    y,
+    'text-anchor': 'middle',
+    'dominant-baseline': 'central',
+    class: `board-coord-label board-coord-label--${variant}`,
+  });
+  label.textContent = text;
+  return label;
+}
+
+function renderBoardCoordinates(): SVGGElement {
+  const coordsGroup = svgEl('g', { class: 'board-coords', 'aria-hidden': 'true' });
+  RANK_LABELS.forEach((rank, row) => {
+    coordsGroup.appendChild(createCoordLabel(rank, RANK_LABEL_X, GRID_AXIS_COORDS[row]!, 'rank'));
+  });
+  FILE_LABELS.forEach((file, col) => {
+    coordsGroup.appendChild(createCoordLabel(file, GRID_AXIS_COORDS[col]!, FILE_LABEL_Y, 'file'));
+  });
+  return coordsGroup;
+}
+
 function renderBoardSvg(
   view: ViewState,
   onNodeSelect: (node: NodeId) => void,
@@ -561,30 +589,7 @@ function renderBoardSvg(
   svg.appendChild(linesGroup);
 
   // 1b. Algebraic coordinate labels (left: 7..1, bottom: a..g)
-  const coordsGroup = svgEl('g', { class: 'board-coords', 'aria-hidden': 'true' });
-  for (let row = 0; row < RANK_LABELS.length; row += 1) {
-    const label = svgEl('text', {
-      x: RANK_LABEL_X,
-      y: GRID_AXIS_COORDS[row]!,
-      'text-anchor': 'middle',
-      'dominant-baseline': 'central',
-      class: 'board-coord-label board-coord-label--rank',
-    });
-    label.textContent = RANK_LABELS[row]!;
-    coordsGroup.appendChild(label);
-  }
-  for (let col = 0; col < FILE_LABELS.length; col += 1) {
-    const label = svgEl('text', {
-      x: GRID_AXIS_COORDS[col]!,
-      y: FILE_LABEL_Y,
-      'text-anchor': 'middle',
-      'dominant-baseline': 'central',
-      class: 'board-coord-label board-coord-label--file',
-    });
-    label.textContent = FILE_LABELS[col]!;
-    coordsGroup.appendChild(label);
-  }
-  svg.appendChild(coordsGroup);
+  svg.appendChild(renderBoardCoordinates());
 
   // 2. Newly formed mill highlights (rendered beneath markers and pieces)
   const lastMove = game.lastMove;

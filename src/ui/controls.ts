@@ -80,6 +80,21 @@ function createThemeControl(getCallbacks: () => TopBarCallbacks): {
   return { group, select };
 }
 
+function createControlIcon(iconClass: string): SVGSVGElement {
+  return svgEl('svg', {
+    class: iconClass,
+    viewBox: '0 0 24 24',
+    width: 15,
+    height: 15,
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 2,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  });
+}
+
 function createMuteButton(getCallbacks: () => TopBarCallbacks): {
   readonly button: HTMLButtonElement;
   readonly label: HTMLSpanElement;
@@ -91,18 +106,7 @@ function createMuteButton(getCallbacks: () => TopBarCallbacks): {
   button.setAttribute('aria-pressed', 'false');
   button.setAttribute('aria-label', 'Mute sound effects');
 
-  const icon = svgEl('svg', {
-    class: 'mute-icon',
-    viewBox: '0 0 24 24',
-    width: 15,
-    height: 15,
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': 2,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  });
+  const icon = createControlIcon('mute-icon');
   icon.appendChild(svgEl('polygon', { points: '11 5 6 9 2 9 2 15 6 15 11 19 11 5' }));
 
   const waves = svgEl('g', { class: 'mute-icon-waves' });
@@ -132,18 +136,7 @@ function createCoordsButton(getCallbacks: () => TopBarCallbacks): HTMLButtonElem
   button.setAttribute('aria-pressed', 'true');
   button.setAttribute('aria-label', 'Show board coordinates');
 
-  const icon = svgEl('svg', {
-    class: 'coords-icon',
-    viewBox: '0 0 24 24',
-    width: 15,
-    height: 15,
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': 2,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  });
+  const icon = createControlIcon('coords-icon');
   icon.appendChild(svgEl('rect', { x: 4, y: 4, width: 16, height: 16, rx: 2 }));
   icon.appendChild(svgEl('line', { x1: 12, y1: 4, x2: 12, y2: 20 }));
   icon.appendChild(svgEl('line', { x1: 4, y1: 12, x2: 20, y2: 12 }));
@@ -163,18 +156,7 @@ function createHintButton(getCallbacks: () => TopBarCallbacks): HTMLButtonElemen
   button.setAttribute('data-action', 'hint');
   button.setAttribute('aria-pressed', 'false');
 
-  const icon = svgEl('svg', {
-    class: 'hint-icon',
-    viewBox: '0 0 24 24',
-    width: 15,
-    height: 15,
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': 2,
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-    'aria-hidden': 'true',
-  });
+  const icon = createControlIcon('hint-icon');
   icon.appendChild(
     svgEl('path', {
       d: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z',
