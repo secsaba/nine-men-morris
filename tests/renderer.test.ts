@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { evaluatePosition } from '../src/engine/ai';
-import { NODE_COORDS } from '../src/engine/board';
+import { FILE_LABELS, GRID_AXIS_COORDS, NODE_COORDS, RANK_LABELS } from '../src/engine/board';
 import { createInitialState } from '../src/engine/rules';
 import type { GameState } from '../src/engine/types';
 import { bootstrap } from '../src/main';
 import { GameController } from '../src/ui/controller';
+import { COORDINATES_STORAGE_KEY } from '../src/ui/coordinates';
 import { SOUND_STORAGE_KEY } from '../src/ui/sound';
 import { THEME_STORAGE_KEY } from '../src/ui/theme';
 import { renderApp, type RendererCallbacks, type ViewState } from '../src/ui/renderer';
@@ -41,6 +42,7 @@ function makeCallbacks(overrides: Partial<RendererCallbacks> = {}): RendererCall
     onFirstPlayerChange: vi.fn(),
     onThemeChange: vi.fn(),
     onToggleMute: vi.fn(),
+    onToggleCoordinates: vi.fn(),
     onRequestHint: vi.fn(),
     onUndo: vi.fn(),
     onNewGame: vi.fn(),
@@ -64,6 +66,7 @@ describe('renderer (DOM)', () => {
     vi.useRealTimers();
     window.localStorage.removeItem(THEME_STORAGE_KEY);
     window.localStorage.removeItem(SOUND_STORAGE_KEY);
+    window.localStorage.removeItem(COORDINATES_STORAGE_KEY);
     document.documentElement.removeAttribute('data-theme');
   });
 
@@ -1303,6 +1306,7 @@ describe('renderer (DOM)', () => {
       onFirstPlayerChange: (player) => controller?.setFirstPlayer(player),
       onThemeChange: (theme) => controller?.setTheme(theme),
       onToggleMute: () => controller?.toggleMute(),
+      onToggleCoordinates: () => controller?.toggleCoordinates(),
       onRequestHint: () => controller?.requestHint(),
       onUndo: () => controller?.undo(),
       onNewGame: () => controller?.newGame(),
@@ -1798,5 +1802,104 @@ describe('renderer (DOM)', () => {
     expect(hintBtn?.disabled).toBe(true);
 
     controller?.destroy();
+  });
+
+  it('renders a-g and 1-7 SVG coordinate labels and toggles visibility in place without rebuilding the board or losing focus', () => {
+    const onToggleCoordinates = vi.fn();
+    const callbacks = makeCallbacks({ onToggleCoordinates });
+    const game = createInitialState();
+
+    renderApp(root, makeView({ game, showCoordinates: true }), callbacks);
+
+    const coordsGroup = root.querySelector<SVGGElement>('.board-svg .board-coords');
+    expect(coordsGroup).not.toBeNull();
+    expect(coordsGroup?.getAttribute('aria-hidden')).toBe('true');
+
+    const rankLabels = Array.from(
+      root.querySelectorAll<SVGTextElement>('.board-coords .board-coord-label--rank'),
+    );
+    expect(rankLabels).toHaveLength(7);
+    expect(rankLabels.map((el) => el.textContent)).toEqual([...RANK_LABELS]);
+    rankLabels.forEach((el, idx) => {
+      expect(el.getAttribute('x')).toBe('16');
+      expect(el.getAttribute('y')).toBe(String(GRID_AXIS_COORDS[idx]));
+    });
+
+    const fileLabels = Array.from(
+      root.querySelectorAll<SVGTextElement>('.board-coords .board-coord-label--file'),
+    );
+    expect(fileLabels).toHaveLength(7);
+    expect(fileLabels.map((el) => el.textContent)).toEqual([...FILE_LABELS]);
+    fileLabels.forEach((el, idx) => {
+      expect(el.getAttribute('x')).toBe(String(GRID_AXIS_COORDS[idx]));
+      expect(el.getAttribute('y')).toBe('584');
+    });
+
+    const arena = root.querySelector<HTMLElement>('.arena');
+    expect(arena?.getAttribute('data-coords')).toBe('visible');
+
+    const coordsBtn = root.querySelector<HTMLButtonElement>('[data-action="toggle-coords"]');
+    expect(coordsBtn).not.toBeNull();
+    expect(coordsBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(coordsBtn?.getAttribute('aria-label')).toBe('Show board coordinates');
+
+    coordsBtn?.click();
+    expect(onToggleCoordinates).toHaveBeenCalledTimes(1);
+
+    // Focus a board node, then toggle coordinates off — .board-svg identity and focus must remain intact
+    const initialSvg = root.querySelector('.board-svg');
+    const node0 = root.querySelector<SVGGElement>('[data-node="0"]');
+    node0?.focus();
+    expect(document.activeElement).toBe(node0);
+
+    renderApp(root, makeView({ game, showCoordinates: false }), callbacks);
+    expect(root.querySelector('.board-svg')).toBe(initialSvg);
+    expect(document.activeElement).toBe(node0);
+    expect(arena?.getAttribute('data-coords')).toBe('hidden');
+    expect(coordsBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(root.querySelector('[style]')).toBeNull();
+  });
+
+  it('persists board coordinate visibility through bootstrap() and localStorage without replaying animations', () => {
+    vi.useFakeTimers();
+    const controller = bootstrap(root);
+    expect(controller).not.toBeNull();
+
+    const coordsBtn = root.querySelector<HTMLButtonElement>('[data-action="toggle-coords"]');
+    const arena = root.querySelector<HTMLElement>('.arena');
+    expect(coordsBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(arena?.getAttribute('data-coords')).toBe('visible');
+
+    // Play a move and let Machine respond
+    const firstNode = root.querySelector<SVGGElement>('[data-node="0"]');
+    firstNode?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    vi.advanceTimersByTime(400);
+
+    // Toggle coordinates off — persists to localStorage and keeps the exact same SVG & stone DOM nodes (no animation replay)
+    const svgBeforeToggle = root.querySelector('.board-svg');
+    const placedStoneBeforeToggle = root.querySelector('.stone-visual--placed');
+    coordsBtn?.click();
+    expect(coordsBtn?.getAttribute('aria-pressed')).toBe('false');
+    expect(arena?.getAttribute('data-coords')).toBe('hidden');
+    expect(window.localStorage.getItem(COORDINATES_STORAGE_KEY)).toBe('false');
+    expect(root.querySelector('.board-svg')).toBe(svgBeforeToggle);
+    expect(root.querySelector('.stone-visual--placed')).toBe(placedStoneBeforeToggle);
+
+    controller?.destroy();
+
+    // Fresh mount restores hidden preference from localStorage
+    document.body.innerHTML = '<main id="app"></main>';
+    const freshRoot = document.getElementById('app')!;
+    const controller2 = bootstrap(freshRoot);
+    expect(
+      freshRoot
+        .querySelector<HTMLButtonElement>('[data-action="toggle-coords"]')
+        ?.getAttribute('aria-pressed'),
+    ).toBe('false');
+    expect(freshRoot.querySelector<HTMLElement>('.arena')?.getAttribute('data-coords')).toBe(
+      'hidden',
+    );
+    expect(freshRoot.querySelector('[style]')).toBeNull();
+    controller2?.destroy();
   });
 });

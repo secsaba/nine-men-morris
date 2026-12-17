@@ -69,14 +69,14 @@ Plan: `tasks/plan.md`
 5. In `tests/renderer.test.ts`, add DOM tests verifying all 14 labels (`7`–`1` and `a`–`g`) and their exact coordinates, `aria-hidden="true"`, `.coords-btn` attributes and click/keyboard toggling, in-place toggle preserving `.board-svg` identity and board focus without replaying animations, zero inline `style=` attributes, and `bootstrap()` `localStorage` round-trip.
 
 **Acceptance criteria:**
-- [ ] Board SVG renders 7 rank labels (`7`–`1` at `x = 16`) and 7 file labels (`a`–`g` at `y = 584`) inside `.board-coords` (`aria-hidden="true"`), aligned with `GRID_AXIS_COORDS` and clear of all stones/halos/hit areas/focus rings
-- [ ] Header `Coords` toggle button (`data-action="toggle-coords"`) renders with accurate `aria-pressed` and stable `aria-label="Show board coordinates"`, works via mouse and keyboard, and persists via `bootstrap()`
-- [ ] Toggling coordinates updates `data-coords` on `.arena` in place without rebuilding `.board-svg`, replaying animations, playing sounds, or disrupting focus
-- [ ] Zero inline `style=` attributes; styles use theme tokens across all 4 themes
+- [x] Board SVG renders 7 rank labels (`7`–`1` at `x = 16`) and 7 file labels (`a`–`g` at `y = 584`) inside `.board-coords` (`aria-hidden="true"`), aligned with `GRID_AXIS_COORDS` and clear of all stones/halos/hit areas/focus rings
+- [x] Header `Coords` toggle button (`data-action="toggle-coords"`) renders with accurate `aria-pressed` and stable `aria-label="Show board coordinates"`, works via mouse and keyboard, and persists via `bootstrap()`
+- [x] Toggling coordinates updates `data-coords` on `.arena` in place without rebuilding `.board-svg`, replaying animations, playing sounds, or disrupting focus
+- [x] Zero inline `style=` attributes; styles use theme tokens across all 4 themes
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts tests/coordinates.test.ts`
-- [ ] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
+- [x] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts tests/coordinates.test.ts`
+- [x] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
 
 **Dependencies:** Task 2
 
@@ -92,8 +92,8 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: Phase 2 (After Task 3)
-- [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
-- [ ] SVG coordinate labels, top-bar toggle, persistence, and strict CSP compliance are verified
+- [x] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
+- [x] SVG coordinate labels, top-bar toggle, persistence, and strict CSP compliance are verified
 
 ---
 

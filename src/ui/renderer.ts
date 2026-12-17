@@ -1,5 +1,14 @@
 import { FORCED_WIN_THRESHOLD, type HintResult, type PositionEvaluation } from '../engine/ai';
-import { ALL_NODES, BOARD_SEGMENTS, NODE_COORDS, NODE_LABELS, type Mill } from '../engine/board';
+import {
+  ALL_NODES,
+  BOARD_SEGMENTS,
+  FILE_LABELS,
+  GRID_AXIS_COORDS,
+  NODE_COORDS,
+  NODE_LABELS,
+  RANK_LABELS,
+  type Mill,
+} from '../engine/board';
 import { formatSingleMoveNotation } from '../engine/notation';
 import { canPlayerFly, countPiecesOnBoard, getMillsAtNode } from '../engine/rules';
 import type {
@@ -40,6 +49,7 @@ export interface RendererCallbacks {
   readonly onFirstPlayerChange: (player: Player) => void;
   readonly onThemeChange: (theme: ThemeId) => void;
   readonly onToggleMute: () => void;
+  readonly onToggleCoordinates: () => void;
   readonly onRequestHint: () => void;
   readonly onUndo: () => void;
   readonly onNewGame: () => void;
@@ -546,6 +556,32 @@ function renderBoardSvg(
   }
   svg.appendChild(linesGroup);
 
+  // 1b. Algebraic coordinate labels (left: 7..1, bottom: a..g)
+  const coordsGroup = svgEl('g', { class: 'board-coords', 'aria-hidden': 'true' });
+  for (let row = 0; row < RANK_LABELS.length; row += 1) {
+    const label = svgEl('text', {
+      x: 16,
+      y: GRID_AXIS_COORDS[row]!,
+      'text-anchor': 'middle',
+      'dominant-baseline': 'central',
+      class: 'board-coord-label board-coord-label--rank',
+    });
+    label.textContent = RANK_LABELS[row]!;
+    coordsGroup.appendChild(label);
+  }
+  for (let col = 0; col < FILE_LABELS.length; col += 1) {
+    const label = svgEl('text', {
+      x: GRID_AXIS_COORDS[col]!,
+      y: 584,
+      'text-anchor': 'middle',
+      'dominant-baseline': 'central',
+      class: 'board-coord-label board-coord-label--file',
+    });
+    label.textContent = FILE_LABELS[col]!;
+    coordsGroup.appendChild(label);
+  }
+  svg.appendChild(coordsGroup);
+
   // 2. Newly formed mill highlights (rendered beneath markers and pieces)
   const lastMove = game.lastMove;
   const formedMills =
@@ -1025,10 +1061,14 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
     firstPlayer: view.firstPlayer,
     theme: view.theme,
     isMuted: view.isMuted,
+    showCoordinates: view.showCoordinates,
     canRequestHint: view.canRequestHint,
     hasActiveHint: view.activeHint !== null,
     canUndo: view.canUndo,
   });
+
+  // Update board coordinate visibility in place without re-rendering .arena
+  shell.arena.setAttribute('data-coords', view.showCoordinates ? 'visible' : 'hidden');
 
   // Update persistent aria-live status banner in place
   const status = getStatusText(view);

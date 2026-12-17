@@ -19,6 +19,7 @@ export interface TopBarCallbacks {
   readonly onFirstPlayerChange: (player: Player) => void;
   readonly onThemeChange: (theme: ThemeId) => void;
   readonly onToggleMute: () => void;
+  readonly onToggleCoordinates: () => void;
   readonly onRequestHint: () => void;
   readonly onUndo: () => void;
   readonly onNewGame: () => void;
@@ -29,6 +30,7 @@ export interface TopBarState {
   readonly firstPlayer: Player;
   readonly theme: ThemeId;
   readonly isMuted: boolean;
+  readonly showCoordinates: boolean;
   readonly canRequestHint: boolean;
   readonly hasActiveHint: boolean;
   readonly canUndo: boolean;
@@ -41,6 +43,7 @@ export interface TopBarRefs {
   readonly themeSelect: HTMLSelectElement;
   readonly muteButton: HTMLButtonElement;
   readonly muteLabel: HTMLSpanElement;
+  readonly coordsButton: HTMLButtonElement;
   readonly hintButton: HTMLButtonElement;
   readonly undoButton: HTMLButtonElement;
 }
@@ -119,6 +122,38 @@ function createMuteButton(getCallbacks: () => TopBarCallbacks): {
   button.append(icon, label);
   button.addEventListener('click', () => getCallbacks().onToggleMute());
   return { button, label };
+}
+
+function createCoordsButton(getCallbacks: () => TopBarCallbacks): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'coords-btn';
+  button.setAttribute('data-action', 'toggle-coords');
+  button.setAttribute('aria-pressed', 'true');
+  button.setAttribute('aria-label', 'Show board coordinates');
+
+  const icon = svgEl('svg', {
+    class: 'coords-icon',
+    viewBox: '0 0 24 24',
+    width: 15,
+    height: 15,
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 2,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  });
+  icon.appendChild(svgEl('rect', { x: 4, y: 4, width: 16, height: 16, rx: 2 }));
+  icon.appendChild(svgEl('line', { x1: 12, y1: 4, x2: 12, y2: 20 }));
+  icon.appendChild(svgEl('line', { x1: 4, y1: 12, x2: 20, y2: 12 }));
+
+  const label = document.createElement('span');
+  label.textContent = 'Coords';
+
+  button.append(icon, label);
+  button.addEventListener('click', () => getCallbacks().onToggleCoordinates());
+  return button;
 }
 
 function createHintButton(getCallbacks: () => TopBarCallbacks): HTMLButtonElement {
@@ -222,6 +257,7 @@ export function createTopBar(getCallbacks: () => TopBarCallbacks): TopBarRefs {
 
   const { group: themeGroup, select: themeSelect } = createThemeControl(getCallbacks);
   const { button: muteButton, label: muteLabel } = createMuteButton(getCallbacks);
+  const coordsButton = createCoordsButton(getCallbacks);
   const hintButton = createHintButton(getCallbacks);
 
   const undoButton = document.createElement('button');
@@ -243,6 +279,7 @@ export function createTopBar(getCallbacks: () => TopBarCallbacks): TopBarRefs {
     firstPlayerGroup,
     themeGroup,
     muteButton,
+    coordsButton,
     hintButton,
     undoButton,
     newGameBtn,
@@ -256,6 +293,7 @@ export function createTopBar(getCallbacks: () => TopBarCallbacks): TopBarRefs {
     themeSelect,
     muteButton,
     muteLabel,
+    coordsButton,
     hintButton,
     undoButton,
   };
@@ -271,6 +309,7 @@ export function updateTopBar(refs: TopBarRefs, state: TopBarState): void {
   refs.themeSelect.value = state.theme;
   refs.muteButton.setAttribute('aria-pressed', String(state.isMuted));
   refs.muteLabel.textContent = state.isMuted ? 'Muted' : 'Sound';
+  refs.coordsButton.setAttribute('aria-pressed', String(state.showCoordinates));
   refs.hintButton.disabled = !state.canRequestHint;
   refs.hintButton.setAttribute('aria-pressed', String(state.hasActiveHint));
   refs.undoButton.disabled = !state.canUndo;

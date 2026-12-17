@@ -1,5 +1,6 @@
 import './styles/main.css';
 import { GameController } from './ui/controller';
+import { resolveInitialShowCoordinates, saveShowCoordinates } from './ui/coordinates';
 import { renderApp } from './ui/renderer';
 import { createSoundPlayer, resolveInitialMuted, saveMuted } from './ui/sound';
 import { applyTheme, resolveInitialTheme, saveTheme } from './ui/theme';
@@ -13,12 +14,14 @@ export function bootstrap(root: HTMLElement | null): GameController | null {
   applyTheme(initialTheme);
 
   const initialMuted = resolveInitialMuted();
+  const initialShowCoordinates = resolveInitialShowCoordinates();
   const soundPlayer = createSoundPlayer({ initialMuted });
 
   let controller: GameController | null = null;
   controller = new GameController({
     initialTheme,
     initialMuted,
+    initialShowCoordinates,
     soundPlayer,
     onRender: (view) => {
       renderApp(root, view, {
@@ -34,6 +37,12 @@ export function bootstrap(root: HTMLElement | null): GameController | null {
           if (controller) {
             const nextMuted = controller.toggleMute();
             saveMuted(nextMuted);
+          }
+        },
+        onToggleCoordinates: () => {
+          if (controller) {
+            const nextShow = controller.toggleCoordinates();
+            saveShowCoordinates(nextShow);
           }
         },
         onRequestHint: () => controller?.requestHint(),

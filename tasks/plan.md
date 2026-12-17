@@ -46,11 +46,11 @@ src/engine/board.ts (FILE_LABELS, RANK_LABELS, GRID_AXIS_COORDS)
 - [x] Axis alignment, `localStorage` fallback/persistence, and controller toggle behavior are verified
 
 ### Phase 2: SVG Coordinate Labels, Top-Bar Toggle & Styling
-- [ ] Task 3: Render `.board-coords` SVG labels, add top-bar `Coords` toggle button, wire `data-coords` in-place visibility and `bootstrap()` persistence, add theme-tokenized styles (`src/ui/controls.ts`, `src/ui/renderer.ts`, `src/styles/main.css`, `src/main.ts`), and add DOM tests
+- [x] Task 3: Render `.board-coords` SVG labels, add top-bar `Coords` toggle button, wire `data-coords` in-place visibility and `bootstrap()` persistence, add theme-tokenized styles (`src/ui/controls.ts`, `src/ui/renderer.ts`, `src/styles/main.css`, `src/main.ts`), and add DOM tests
 
 ### Checkpoint: Phase 2
-- [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
-- [ ] Zero inline `style=` attributes; toggling coordinates updates in place without re-rendering `.arena`, replaying animations, playing sounds, or disrupting focus
+- [x] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
+- [x] Zero inline `style=` attributes; toggling coordinates updates in place without re-rendering `.arena`, replaying animations, playing sounds, or disrupting focus
 
 ### Phase 3: Spec Closure & Final Verification
 - [ ] Task 4: Fold changes into `SPEC.md`, mark `spec/SPEC-board-coordinates.md` implemented, update `spec/BACKLOG.md`, and run full verification
