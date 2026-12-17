@@ -239,7 +239,7 @@ body {
 
 .app-shell {
   width: 100%;
-  max-width: 1060px;
+  max-width: 1100px;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -282,7 +282,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .difficulty-group,
@@ -304,7 +304,7 @@ body {
   font: inherit;
   font-size: 0.82rem;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 6px 10px;
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition:
@@ -322,7 +322,7 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-secondary);
-  padding: 0 6px 0 10px;
+  padding: 0 4px 0 8px;
 }
 
 .diff-btn,
@@ -333,7 +333,7 @@ body {
   font: inherit;
   font-size: 0.82rem;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 6px 10px;
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition:
@@ -361,10 +361,11 @@ body {
   background: var(--bg-surface);
   color: var(--text-primary);
   font: inherit;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  padding: 8px 16px;
+  padding: 7px 12px;
   border-radius: var(--radius-pill);
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 140ms ease,
@@ -377,8 +378,8 @@ body {
 .hint-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
+  gap: 5px;
+  padding: 7px 11px;
 }
 
 .mute-icon,
