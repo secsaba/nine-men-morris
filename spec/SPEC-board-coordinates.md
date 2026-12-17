@@ -1,6 +1,6 @@
 # Spec Delta: Board Coordinate Labels
 
-Status: draft
+Status: implemented
 
 ## Objective
 

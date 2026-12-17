@@ -53,12 +53,12 @@ src/engine/board.ts (FILE_LABELS, RANK_LABELS, GRID_AXIS_COORDS)
 - [x] Zero inline `style=` attributes; toggling coordinates updates in place without re-rendering `.arena`, replaying animations, playing sounds, or disrupting focus
 
 ### Phase 3: Spec Closure & Final Verification
-- [ ] Task 4: Fold changes into `SPEC.md`, mark `spec/SPEC-board-coordinates.md` implemented, update `spec/BACKLOG.md`, and run full verification
+- [x] Task 4: Fold changes into `SPEC.md`, mark `spec/SPEC-board-coordinates.md` implemented, update `spec/BACKLOG.md`, and run full verification
 
 ### Checkpoint: Complete
-- [ ] All acceptance criteria in `spec/SPEC-board-coordinates.md` satisfied
-- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
-- [ ] Ready for human review
+- [x] All acceptance criteria in `spec/SPEC-board-coordinates.md` satisfied
+- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
+- [x] Ready for human review
 
 ## Risks and Mitigations
 

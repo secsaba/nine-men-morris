@@ -102,13 +102,13 @@ Plan: `tasks/plan.md`
 **Description:** Update `SPEC.md` to document Board Coordinate Labels (`a–g` / `1–7` edges and persistent `Coords` toggle) and list `src/ui/coordinates.ts` / `tests/coordinates.test.ts` in the project structure; set `spec/SPEC-board-coordinates.md` header to `Status: implemented`; check off **Board Coordinate Labels** in `spec/BACKLOG.md` with a link to `spec/SPEC-board-coordinates.md`; and run the full verification suite.
 
 **Acceptance criteria:**
-- [ ] `SPEC.md` accurately documents Board Coordinate Labels and updated file structure
-- [ ] `spec/SPEC-board-coordinates.md` has `Status: implemented` and `spec/BACKLOG.md` checks off **Board Coordinate Labels** linking to it
-- [ ] `src/engine/` remains pure/DOM-free with ≥ 90% line/branch coverage, `vite.config.ts` CSP is unchanged, and zero runtime dependencies were added
+- [x] `SPEC.md` accurately documents Board Coordinate Labels and updated file structure
+- [x] `spec/SPEC-board-coordinates.md` has `Status: implemented` and `spec/BACKLOG.md` checks off **Board Coordinate Labels** linking to it
+- [x] `src/engine/` remains pure/DOM-free with ≥ 90% line/branch coverage, `vite.config.ts` CSP is unchanged, and zero runtime dependencies were added
 
 **Verification:**
-- [ ] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
-- [ ] Diff check: `git status` and `git diff --stat` confirm only expected files changed
+- [x] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
+- [x] Diff check: `git status` and `git diff --stat` confirm only expected files changed
 
 **Dependencies:** Task 3
 
@@ -122,6 +122,6 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: Complete
-- [ ] All acceptance criteria in `spec/SPEC-board-coordinates.md` satisfied
-- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
-- [ ] Ready for human review
+- [x] All acceptance criteria in `spec/SPEC-board-coordinates.md` satisfied
+- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
+- [x] Ready for human review
