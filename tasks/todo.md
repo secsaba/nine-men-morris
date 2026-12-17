@@ -8,13 +8,13 @@ Plan: `tasks/plan.md`
 **Description:** In `src/engine/board.ts`, export `FILE_LABELS` (`['a', 'b', 'c', 'd', 'e', 'f', 'g']`), `RANK_LABELS` (`['7', '6', '5', '4', '3', '2', '1']`), and `GRID_AXIS_COORDS` (derived from `GRID_OFFSET` and `GRID_STEP` for indices `0..6`, yielding `[60, 140, 220, 300, 380, 460, 540]`). Add unit tests in `tests/board.test.ts` confirming that `FILE_LABELS`, `RANK_LABELS`, and `GRID_AXIS_COORDS` each have length 7 and that every node's `NODE_LABELS[node]` matches `${FILE_LABELS[col]}${RANK_LABELS[row]}` for the exact `(col, row)` corresponding to `NODE_COORDS[node]`.
 
 **Acceptance criteria:**
-- [ ] `FILE_LABELS`, `RANK_LABELS`, and `GRID_AXIS_COORDS` are exported as immutable `readonly` constants from `src/engine/board.ts`
-- [ ] Unit tests verify 100% alignment between `FILE_LABELS`/`RANK_LABELS`/`GRID_AXIS_COORDS` and all 24 entries of `NODE_LABELS`/`NODE_COORDS`
-- [ ] `src/engine/` remains 100% pure, immutable, DOM-free, and ≥ 90% line/branch covered
+- [x] `FILE_LABELS`, `RANK_LABELS`, and `GRID_AXIS_COORDS` are exported as immutable `readonly` constants from `src/engine/board.ts`
+- [x] Unit tests verify 100% alignment between `FILE_LABELS`/`RANK_LABELS`/`GRID_AXIS_COORDS` and all 24 entries of `NODE_LABELS`/`NODE_COORDS`
+- [x] `src/engine/` remains 100% pure, immutable, DOM-free, and ≥ 90% line/branch covered
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/board.test.ts`
-- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [x] Tests pass: `npx vitest run tests/board.test.ts`
+- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** None
 

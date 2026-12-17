@@ -37,7 +37,7 @@ src/engine/board.ts (FILE_LABELS, RANK_LABELS, GRID_AXIS_COORDS)
 ## Task List
 
 ### Phase 1: Pure Axis Metadata, Persistence & Controller State
-- [ ] Task 1: Export pure coordinate axis constants (`FILE_LABELS`, `RANK_LABELS`, `GRID_AXIS_COORDS`) in `src/engine/board.ts` with alignment tests
+- [x] Task 1: Export pure coordinate axis constants (`FILE_LABELS`, `RANK_LABELS`, `GRID_AXIS_COORDS`) in `src/engine/board.ts` with alignment tests
 - [ ] Task 2: Add coordinate preference persistence (`src/ui/coordinates.ts`) and `showCoordinates` / `toggleCoordinates()` in `GameController` (`src/ui/controller.ts`) with unit tests
 
 ### Checkpoint: Phase 1

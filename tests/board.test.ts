@@ -3,10 +3,13 @@ import {
   ADJACENCY,
   ALL_NODES,
   BOARD_SEGMENTS,
+  FILE_LABELS,
+  GRID_AXIS_COORDS,
   MILLS,
   MILLS_BY_NODE,
   NODE_COORDS,
   NODE_LABELS,
+  RANK_LABELS,
 } from '../src/engine/board';
 
 describe('Nine Men’s Morris board topology', () => {
@@ -76,5 +79,20 @@ describe('Nine Men’s Morris board topology', () => {
       coordKeys.add(`${coord.x},${coord.y}`);
     }
     expect(coordKeys.size).toBe(24);
+  });
+
+  it('exports coordinate axis labels and grid coordinates aligned with all 24 nodes', () => {
+    expect(FILE_LABELS).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    expect(RANK_LABELS).toEqual(['7', '6', '5', '4', '3', '2', '1']);
+    expect(GRID_AXIS_COORDS).toEqual([60, 140, 220, 300, 380, 460, 540]);
+
+    for (const node of ALL_NODES) {
+      const coord = NODE_COORDS[node]!;
+      const col = GRID_AXIS_COORDS.indexOf(coord.x);
+      const row = GRID_AXIS_COORDS.indexOf(coord.y);
+      expect(col).toBeGreaterThanOrEqual(0);
+      expect(row).toBeGreaterThanOrEqual(0);
+      expect(NODE_LABELS[node]).toBe(`${FILE_LABELS[col]}${RANK_LABELS[row]}`);
+    }
   });
 });

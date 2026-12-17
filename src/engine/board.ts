@@ -122,6 +122,19 @@ export const NODE_LABELS: readonly string[] = [
 const GRID_STEP = 80;
 const GRID_OFFSET = 60;
 
+/**
+ * Algebraic file labels left-to-right (columns 0..6) and rank labels top-to-bottom (rows 0..6).
+ */
+export const FILE_LABELS: readonly string[] = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+export const RANK_LABELS: readonly string[] = ['7', '6', '5', '4', '3', '2', '1'];
+
+/**
+ * SVG axis coordinates for columns 0..6 and rows 0..6 within the 600x600 viewBox.
+ */
+export const GRID_AXIS_COORDS: readonly number[] = FILE_LABELS.map(
+  (_, index) => GRID_OFFSET + index * GRID_STEP,
+);
+
 const GRID_POSITIONS: readonly (readonly [number, number])[] = [
   // Outer ring (0..7)
   [0, 0],
