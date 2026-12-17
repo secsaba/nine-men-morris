@@ -31,13 +31,13 @@ Plan: `tasks/plan.md`
 **Description:** Create `src/ui/coordinates.ts` exporting `DEFAULT_SHOW_COORDINATES = true`, `COORDINATES_STORAGE_KEY = 'nine-men-morris:show-coordinates'`, `resolveInitialShowCoordinates(): boolean`, and `saveShowCoordinates(show: boolean): void`, with full try/catch and `window`/`localStorage` guards (defaulting to `true` when missing, throwing, or unrecognized). Add unit tests in `tests/coordinates.test.ts`. Extend `ControllerOptions` in `src/ui/controller.ts` with `initialShowCoordinates?: boolean` (default `true`), add `toggleCoordinates(): boolean` on `GameController` (toggling state, triggering render, emitting zero board sounds, and preserving game/history/undo/selection/activeHint), and extend `ViewState` in `src/ui/renderer.ts` with `showCoordinates: boolean`. Add unit tests in `tests/controller.test.ts` and update `makeView` in `tests/renderer.test.ts`.
 
 **Acceptance criteria:**
-- [ ] `resolveInitialShowCoordinates()` returns `true` by default, parses `'true'`/`'false'`, and safely returns `true` on missing, invalid, or throwing `localStorage`
-- [ ] `saveShowCoordinates()` persists `'true'`/`'false'` under `nine-men-morris:show-coordinates` and ignores storage errors
-- [ ] `GameController` exposes `showCoordinates` in `ViewState` and `toggleCoordinates(): boolean`, without playing sounds or altering game/history/undo/selection/hint state
+- [x] `resolveInitialShowCoordinates()` returns `true` by default, parses `'true'`/`'false'`, and safely returns `true` on missing, invalid, or throwing `localStorage`
+- [x] `saveShowCoordinates()` persists `'true'`/`'false'` under `nine-men-morris:show-coordinates` and ignores storage errors
+- [x] `GameController` exposes `showCoordinates` in `ViewState` and `toggleCoordinates(): boolean`, without playing sounds or altering game/history/undo/selection/hint state
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/coordinates.test.ts tests/controller.test.ts tests/board.test.ts`
-- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [x] Tests pass: `npx vitest run tests/coordinates.test.ts tests/controller.test.ts tests/board.test.ts`
+- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** Task 1
 
@@ -54,8 +54,8 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: Phase 1 (After Tasks 1–2)
-- [ ] `npm test`, `npm run typecheck`, and `npm run lint` pass
-- [ ] Pure engine axis metadata, `localStorage` persistence, and controller toggle behavior are verified
+- [x] `npm test`, `npm run typecheck`, and `npm run lint` pass
+- [x] Pure engine axis metadata, `localStorage` persistence, and controller toggle behavior are verified
 
 ---
 

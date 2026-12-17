@@ -22,6 +22,7 @@ export interface ViewState {
   readonly firstPlayer: Player;
   readonly theme: ThemeId;
   readonly isMuted: boolean;
+  readonly showCoordinates: boolean;
   readonly selectedNode: NodeId | null;
   readonly legalDestinations: readonly NodeId[];
   readonly capturableNodes: readonly NodeId[];

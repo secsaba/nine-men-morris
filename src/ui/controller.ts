@@ -22,6 +22,7 @@ import type {
   NodeId,
   Player,
 } from '../engine/types';
+import { DEFAULT_SHOW_COORDINATES } from './coordinates';
 import type { ViewState } from './renderer';
 import { createNoopSoundPlayer, type SoundEffect, type SoundPlayer } from './sound';
 import { DEFAULT_THEME, type ThemeId } from './theme';
@@ -57,6 +58,7 @@ export interface ControllerOptions {
   readonly initialFirstPlayer?: Player;
   readonly initialTheme?: ThemeId;
   readonly initialMuted?: boolean;
+  readonly initialShowCoordinates?: boolean;
   readonly soundPlayer?: SoundPlayer;
   readonly aiDelayMs?: number;
   readonly aiCaptureDelayMs?: number;
@@ -69,6 +71,7 @@ export class GameController {
   private firstPlayer: Player;
   private theme: ThemeId;
   private isMuted: boolean;
+  private showCoordinates: boolean;
   private readonly soundPlayer: SoundPlayer;
   private selectedNode: NodeId | null = null;
   private isMachineThinking = false;
@@ -89,6 +92,7 @@ export class GameController {
     this.difficulty = options.initialDifficulty ?? 'medium';
     this.theme = options.initialTheme ?? DEFAULT_THEME;
     this.isMuted = options.initialMuted ?? options.soundPlayer?.isMuted() ?? false;
+    this.showCoordinates = options.initialShowCoordinates ?? DEFAULT_SHOW_COORDINATES;
     this.soundPlayer = options.soundPlayer ?? createNoopSoundPlayer(this.isMuted);
     if (this.soundPlayer.isMuted() !== this.isMuted) {
       this.soundPlayer.setMuted(this.isMuted);
@@ -119,6 +123,7 @@ export class GameController {
       firstPlayer: this.firstPlayer,
       theme: this.theme,
       isMuted: this.isMuted,
+      showCoordinates: this.showCoordinates,
       selectedNode: this.selectedNode,
       legalDestinations,
       capturableNodes,
@@ -206,6 +211,12 @@ export class GameController {
     }
     this.emit();
     return this.isMuted;
+  }
+
+  public toggleCoordinates(): boolean {
+    this.showCoordinates = !this.showCoordinates;
+    this.emit();
+    return this.showCoordinates;
   }
 
   public requestHint(): HintResult | null {

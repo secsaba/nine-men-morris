@@ -38,12 +38,12 @@ src/engine/board.ts (FILE_LABELS, RANK_LABELS, GRID_AXIS_COORDS)
 
 ### Phase 1: Pure Axis Metadata, Persistence & Controller State
 - [x] Task 1: Export pure coordinate axis constants (`FILE_LABELS`, `RANK_LABELS`, `GRID_AXIS_COORDS`) in `src/engine/board.ts` with alignment tests
-- [ ] Task 2: Add coordinate preference persistence (`src/ui/coordinates.ts`) and `showCoordinates` / `toggleCoordinates()` in `GameController` (`src/ui/controller.ts`) with unit tests
+- [x] Task 2: Add coordinate preference persistence (`src/ui/coordinates.ts`) and `showCoordinates` / `toggleCoordinates()` in `GameController` (`src/ui/controller.ts`) with unit tests
 
 ### Checkpoint: Phase 1
-- [ ] `npm test`, `npm run typecheck`, and `npm run lint` pass
-- [ ] `src/engine/` remains 100% pure/DOM-free with ≥ 90% line/branch coverage
-- [ ] Axis alignment, `localStorage` fallback/persistence, and controller toggle behavior are verified
+- [x] `npm test`, `npm run typecheck`, and `npm run lint` pass
+- [x] `src/engine/` remains 100% pure/DOM-free with ≥ 90% line/branch coverage
+- [x] Axis alignment, `localStorage` fallback/persistence, and controller toggle behavior are verified
 
 ### Phase 2: SVG Coordinate Labels, Top-Bar Toggle & Styling
 - [ ] Task 3: Render `.board-coords` SVG labels, add top-bar `Coords` toggle button, wire `data-coords` in-place visibility and `bootstrap()` persistence, add theme-tokenized styles (`src/ui/controls.ts`, `src/ui/renderer.ts`, `src/styles/main.css`, `src/main.ts`), and add DOM tests

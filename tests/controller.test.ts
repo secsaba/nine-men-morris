@@ -1272,4 +1272,67 @@ describe('GameController interactions', () => {
     expect(views.at(-1)!.evaluation.source).toBe('heuristic');
     controller.destroy();
   });
+
+  it('defaults showCoordinates to true and toggles without sounds or state side effects', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const spy = createSpySoundPlayer(false);
+    const movingState: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        12: 'human',
+        14: 'human',
+        8: 'machine',
+        10: 'machine',
+        16: 'machine',
+        18: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    const controller = new GameController({
+      initialState: movingState,
+      soundPlayer: spy.player,
+      onRender: (view) => views.push(view),
+    });
+
+    expect(views.at(-1)!.showCoordinates).toBe(true);
+
+    // Select a piece, then toggle coordinates — selection, game, history, and sounds must be untouched
+    controller.selectNode(0);
+    expect(views.at(-1)!.selectedNode).toBe(0);
+
+    const hidden = controller.toggleCoordinates();
+    expect(hidden).toBe(false);
+    expect(views.at(-1)!.showCoordinates).toBe(false);
+    expect(views.at(-1)!.selectedNode).toBe(0);
+    expect(views.at(-1)!.game).toBe(movingState);
+    expect(spy.played).toEqual([]);
+
+    // Request a hint, then toggle coordinates back on — activeHint must be preserved
+    const hint = controller.requestHint();
+    expect(hint).not.toBeNull();
+    const shown = controller.toggleCoordinates();
+    expect(shown).toBe(true);
+    expect(views.at(-1)!.showCoordinates).toBe(true);
+    expect(views.at(-1)!.activeHint).toEqual(hint);
+    expect(spy.played).toEqual([]);
+
+    controller.destroy();
+  });
+
+  it('respects initialShowCoordinates option in GameController', () => {
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      initialShowCoordinates: false,
+      onRender: (view) => views.push(view),
+    });
+
+    expect(views.at(-1)!.showCoordinates).toBe(false);
+    controller.destroy();
+  });
 });
