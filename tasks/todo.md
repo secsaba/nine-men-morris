@@ -1,141 +1,120 @@
-# Tasks: Hint & Move Evaluation
+# Tasks: Board Coordinate Labels
 
-Source spec: `spec/SPEC-hint-evaluation.md`
+Source spec: `spec/SPEC-board-coordinates.md`
 Plan: `tasks/plan.md`
 
-## Task 1: Add pure position evaluation, `computeHint`, and single-move notation with unit tests
+## Task 1: Export pure coordinate axis constants in `src/engine/board.ts` with alignment tests
 
-**Description:** In `src/engine/ai.ts`, export `PositionEvaluation`, `HintResult`, `scoreToHumanPercent(score)`, `evaluatePosition(state)`, and `computeHint(state, rng?)`. Refactor the internal `searchBestMove` helper to return `{ move, score }` so `chooseAiMove` and `computeHint` share the same alpha-beta iterative-deepening core. Ensure `scoreToHumanPercent` maps `0` → `50`, forced/terminal win/loss (`|score| >= WIN_SCORE - 100`) → `100` / `0`, and non-terminal scores via sigmoid `1 / (1 + Math.exp(-score / 150))` clamped to `[4, 96]`. Ensure `computeHint` runs up to depth 4 within a 350ms budget, handles single-legal-move states cleanly, returns `null` on `gameOver`, and normalizes `evaluation` to the `'human'` perspective. In `src/engine/notation.ts`, export `formatSingleMoveNotation(move)` for `place` (`d7`), `move` (`d7–d6`), and `capture` (`×g4`). Add unit tests in `tests/ai.test.ts` and `tests/notation.test.ts`.
+**Description:** In `src/engine/board.ts`, export `FILE_LABELS` (`['a', 'b', 'c', 'd', 'e', 'f', 'g']`), `RANK_LABELS` (`['7', '6', '5', '4', '3', '2', '1']`), and `GRID_AXIS_COORDS` (derived from `GRID_OFFSET` and `GRID_STEP` for indices `0..6`, yielding `[60, 140, 220, 300, 380, 460, 540]`). Add unit tests in `tests/board.test.ts` confirming that `FILE_LABELS`, `RANK_LABELS`, and `GRID_AXIS_COORDS` each have length 7 and that every node's `NODE_LABELS[node]` matches `${FILE_LABELS[col]}${RANK_LABELS[row]}` for the exact `(col, row)` corresponding to `NODE_COORDS[node]`.
 
 **Acceptance criteria:**
-- [x] `scoreToHumanPercent` and `evaluatePosition` return deterministic Human-perspective evaluations (`50` for even/draw, `100`/`0` for terminal/forced wins/losses, monotonic values in `[4, 96]` for non-terminal states)
-- [x] `computeHint` returns a legal move and search-backed `PositionEvaluation` across Placing, Moving, Flying, and Pending Capture states within ≤ 350ms, and `null` on `gameOver`
-- [x] `formatSingleMoveNotation` accurately formats `place`, `move`, and `capture` moves
-- [x] `src/engine/` remains 100% pure, immutable, DOM-free, and ≥ 90% line/branch covered
+- [ ] `FILE_LABELS`, `RANK_LABELS`, and `GRID_AXIS_COORDS` are exported as immutable `readonly` constants from `src/engine/board.ts`
+- [ ] Unit tests verify 100% alignment between `FILE_LABELS`/`RANK_LABELS`/`GRID_AXIS_COORDS` and all 24 entries of `NODE_LABELS`/`NODE_COORDS`
+- [ ] `src/engine/` remains 100% pure, immutable, DOM-free, and ≥ 90% line/branch covered
 
 **Verification:**
-- [x] Tests pass: `npx vitest run tests/ai.test.ts tests/notation.test.ts`
-- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [ ] Tests pass: `npx vitest run tests/board.test.ts`
+- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** None
 
 **Files likely touched:**
-- `src/engine/ai.ts`
-- `src/engine/notation.ts`
-- `tests/ai.test.ts`
-- `tests/notation.test.ts`
+- `src/engine/board.ts`
+- `tests/board.test.ts`
 
-**Estimated scope:** Medium (4 files)
+**Estimated scope:** Small (2 files)
 
 ---
 
-## Task 2: Integrate `evaluation`, `activeHint`, and `requestHint()` into `GameController` with unit tests
+## Task 2: Add coordinate preference persistence and `GameController` integration with unit tests
 
-**Description:** Update `GameController` in `src/ui/controller.ts` to maintain `evaluation: PositionEvaluation` (initialized via `evaluatePosition` and refreshed on every move, Undo, and New Game) and `activeHint: HintResult | null`. Add `requestHint(): HintResult | null`, guarded to active Human turns, idempotent when a hint is already active for the current turn, clearing `selectedNode`, refining `evaluation = hint.evaluation`, and emitting zero board sound cues. Clear `activeHint` on move, Undo, New Game, and turn change, while preserving it across difficulty/first-player/theme/mute changes. Extend `ViewState` in `src/ui/renderer.ts` with `activeHint`, `canRequestHint`, and `evaluation`. Add unit tests in `tests/controller.test.ts` (and update `ViewState` helpers in `tests/renderer.test.ts` if needed).
+**Description:** Create `src/ui/coordinates.ts` exporting `DEFAULT_SHOW_COORDINATES = true`, `COORDINATES_STORAGE_KEY = 'nine-men-morris:show-coordinates'`, `resolveInitialShowCoordinates(): boolean`, and `saveShowCoordinates(show: boolean): void`, with full try/catch and `window`/`localStorage` guards (defaulting to `true` when missing, throwing, or unrecognized). Add unit tests in `tests/coordinates.test.ts`. Extend `ControllerOptions` in `src/ui/controller.ts` with `initialShowCoordinates?: boolean` (default `true`), add `toggleCoordinates(): boolean` on `GameController` (toggling state, triggering render, emitting zero board sounds, and preserving game/history/undo/selection/activeHint), and extend `ViewState` in `src/ui/renderer.ts` with `showCoordinates: boolean`. Add unit tests in `tests/controller.test.ts` and update `makeView` in `tests/renderer.test.ts`.
 
 **Acceptance criteria:**
-- [x] `ViewState.evaluation` updates accurately after initial load, Human moves, Machine moves, Undo, and New Game
-- [x] `requestHint()` populates `activeHint`, refines `evaluation` to `source: 'search'` (or `'terminal'`), clears `selectedNode`, and emits zero board sound effects
-- [x] `requestHint()` is a no-op returning `null` during Machine turns and `gameOver`, and is idempotent when already active
-- [x] `activeHint` clears on Human move/capture, Undo, and New Game, and persists across difficulty, first-player, theme, and mute changes
+- [ ] `resolveInitialShowCoordinates()` returns `true` by default, parses `'true'`/`'false'`, and safely returns `true` on missing, invalid, or throwing `localStorage`
+- [ ] `saveShowCoordinates()` persists `'true'`/`'false'` under `nine-men-morris:show-coordinates` and ignores storage errors
+- [ ] `GameController` exposes `showCoordinates` in `ViewState` and `toggleCoordinates(): boolean`, without playing sounds or altering game/history/undo/selection/hint state
 
 **Verification:**
-- [x] Tests pass: `npx vitest run tests/controller.test.ts tests/ai.test.ts tests/notation.test.ts`
-- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [ ] Tests pass: `npx vitest run tests/coordinates.test.ts tests/controller.test.ts tests/board.test.ts`
+- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** Task 1
 
 **Files likely touched:**
+- `src/ui/coordinates.ts` (new)
 - `src/ui/controller.ts`
 - `src/ui/renderer.ts` (extend `ViewState`)
+- `tests/coordinates.test.ts` (new)
 - `tests/controller.test.ts`
-- `tests/renderer.test.ts` (update `ViewState` test helper)
+- `tests/renderer.test.ts` (update `makeView` helper)
 
-**Estimated scope:** Medium (3–4 files)
+**Estimated scope:** Medium (6 files)
 
 ---
 
 ## Checkpoint: Phase 1 (After Tasks 1–2)
-- [x] `npm test`, `npm run typecheck`, and `npm run lint` pass
-- [x] Pure engine evaluation/hint logic and controller lifecycle are verified
+- [ ] `npm test`, `npm run typecheck`, and `npm run lint` pass
+- [ ] Pure engine axis metadata, `localStorage` persistence, and controller toggle behavior are verified
 
 ---
 
-## Task 3: Add always-visible, CSP-safe SVG Advantage Bar with DOM tests
+## Task 3: Render SVG board coordinate labels, add top-bar toggle, wire persistence, style, and add DOM tests
 
-**Description:** Mount a compact `.eval-bar` container between `.status-banner` and `.arena` in `mountShell()` (`src/ui/renderer.ts`) and update it in place inside `renderApp()` without triggering `.arena` re-renders. Render the visual bar using an inline `<svg class="eval-bar-svg" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">` with `<rect>` elements for Machine track and Human fill (`width="${humanPercent}"`) plus a 50% center `<line>` tick (zero inline `style=` attributes). Add `role="meter"`, `aria-label="Position advantage"`, `aria-valuemin="0"`, `aria-valuemax="100"`, `aria-valuenow`, and `aria-valuetext`, along with `You` / formatted score readout (`Even`, `You +X.X`, `Machine +X.X`, `You — Winning`, `Machine — Winning`, `You win`, `Machine wins`, `Draw`) / `Machine` labels. Add theme-tokenized `--eval-human`, `--eval-machine`, and `--eval-midline` styles across all 4 themes + OS dark-mode fallback in `src/styles/main.css`. Add DOM tests in `tests/renderer.test.ts`.
+**Description:**
+1. In `src/ui/controls.ts`, add `onToggleCoordinates` to `TopBarCallbacks`, `showCoordinates` to `TopBarState`, and `coordsButton` to `TopBarRefs`. Render a compact, keyboard-accessible `.coords-btn` (`type="button"`, `data-action="toggle-coords"`, `aria-pressed={String(state.showCoordinates)}`, `aria-label="Show board coordinates"`) with an inline SVG icon (`aria-hidden="true"`) and `Coords` label in `.controls-group`, updated in `updateTopBar`.
+2. In `src/ui/renderer.ts`, add `onToggleCoordinates` to `RendererCallbacks`, pass `showCoordinates` into `updateTopBar`, render `<g class="board-coords" aria-hidden="true">` in `renderBoardSvg` using `RANK_LABELS` (`x = 16`, `y = GRID_AXIS_COORDS[row]`) and `FILE_LABELS` (`x = GRID_AXIS_COORDS[col]`, `y = 584`) inside `viewBox="0 0 600 600"`, and update `shell.arena.setAttribute('data-coords', view.showCoordinates ? 'visible' : 'hidden')` in place without adding `showCoordinates` to `isSameArena(...)`.
+3. In `src/main.ts`, wire `resolveInitialShowCoordinates()` and `saveShowCoordinates(...)` into `bootstrap()`.
+4. In `src/styles/main.css`, style `.board-coords`, `.board-coord-label`, `.arena[data-coords='hidden'] .board-coords`, and `.coords-btn` (matching `.mute-btn` tokens, active/pressed state, and focus-visible ring across all 4 themes with zero inline `style=` attributes).
+5. In `tests/renderer.test.ts`, add DOM tests verifying all 14 labels (`7`–`1` and `a`–`g`) and their exact coordinates, `aria-hidden="true"`, `.coords-btn` attributes and click/keyboard toggling, in-place toggle preserving `.board-svg` identity and board focus without replaying animations, zero inline `style=` attributes, and `bootstrap()` `localStorage` round-trip.
 
 **Acceptance criteria:**
-- [x] Advantage Bar renders above `.arena` with accurate `role="meter"` ARIA attributes, SVG `<rect width>` matching `humanPercent`, and formatted score readout
-- [x] Zero inline `style=` attributes exist on the Advantage Bar or its children
-- [x] Updating `evaluation` updates `.eval-bar` in place without re-rendering `.arena` or disturbing board focus
+- [ ] Board SVG renders 7 rank labels (`7`–`1` at `x = 16`) and 7 file labels (`a`–`g` at `y = 584`) inside `.board-coords` (`aria-hidden="true"`), aligned with `GRID_AXIS_COORDS` and clear of all stones/halos/hit areas/focus rings
+- [ ] Header `Coords` toggle button (`data-action="toggle-coords"`) renders with accurate `aria-pressed` and stable `aria-label="Show board coordinates"`, works via mouse and keyboard, and persists via `bootstrap()`
+- [ ] Toggling coordinates updates `data-coords` on `.arena` in place without rebuilding `.board-svg`, replaying animations, playing sounds, or disrupting focus
+- [ ] Zero inline `style=` attributes; styles use theme tokens across all 4 themes
 
 **Verification:**
-- [x] Tests pass: `npx vitest run tests/renderer.test.ts`
-- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [ ] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts tests/coordinates.test.ts`
+- [ ] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
 
 **Dependencies:** Task 2
 
 **Files likely touched:**
-- `src/ui/renderer.ts`
-- `src/styles/main.css`
-- `tests/renderer.test.ts`
-
-**Estimated scope:** Medium (3 files)
-
----
-
-## Task 4: Add header Hint button, SVG board hint overlays, status prompt, legend swatch, and bootstrap wiring with DOM tests
-
-**Description:** Add `onRequestHint` to `TopBarCallbacks` / `RendererCallbacks` and `canRequestHint` / `hasActiveHint` to `TopBarState` (`src/ui/controls.ts`, `src/ui/renderer.ts`). Render the keyboard-accessible `.hint-btn` (`data-action="hint"`, `aria-pressed`, `disabled`, inline SVG lightbulb icon + `Hint` label) in `.controls-group` and wire `onRequestHint` in `src/main.ts`. In `src/ui/renderer.ts`, include `activeHint` in `isSameArena(...)`, render a `.hint-layer` SVG overlay for `place` (ring at `to`), `move`/`fly` (dashed `.hint-line` + `.hint-origin` + `.hint-ring`), and `capture` (`.hint-capture-ring` at `target`), display the suggested move notation in `.status-hint` (`Suggested: place at d7`, `Suggested: move d7–d6`, `Suggested: fly d7–g4`, `Suggested: capture ×g4`), and add a **Suggested move** swatch to `.legend`. Add `--accent-hint` / `--accent-hint-soft` tokens across all 4 themes + OS dark-mode fallback and `@media (prefers-reduced-motion: reduce)` guards in `src/styles/main.css`. Add comprehensive DOM tests in `tests/renderer.test.ts`.
-
-**Acceptance criteria:**
-- [x] Header Hint button (`data-action="hint"`) renders with accurate `disabled` and `aria-pressed`, triggers `onRequestHint` via click/keyboard, and is wired in `bootstrap()`
-- [x] Board SVG renders distinct hint overlays for `place`, `move`/`fly`, and `capture` hints without replaying piece motion animations
-- [x] Status banner `.status-hint` displays the formatted suggested move notation when `activeHint` is active, and `.legend` includes the Suggested move swatch
-- [x] Zero inline `style=` attributes; `@media (prefers-reduced-motion: reduce)` suppresses hint pulse animation while keeping static rings/lines visible
-
-**Verification:**
-- [x] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts`
-- [x] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
-
-**Dependencies:** Task 3
-
-**Files likely touched:**
 - `src/ui/controls.ts`
 - `src/ui/renderer.ts`
-- `src/styles/main.css`
 - `src/main.ts`
+- `src/styles/main.css`
 - `tests/renderer.test.ts`
 
 **Estimated scope:** Medium (5 files)
 
 ---
 
-## Checkpoint: Phase 2 (After Tasks 3–4)
-- [x] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
-- [x] Advantage Bar, Hint button, SVG hint overlays, and strict CSP compliance are verified
+## Checkpoint: Phase 2 (After Task 3)
+- [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
+- [ ] SVG coordinate labels, top-bar toggle, persistence, and strict CSP compliance are verified
 
 ---
 
-## Task 5: Fold changes into `SPEC.md`, close delta spec, update backlog, and run final verification
+## Task 4: Fold changes into `SPEC.md`, close delta spec, update backlog, and run final verification
 
-**Description:** Update `SPEC.md` to document the Hint button, suggested-move board/status highlights, and live Advantage Bar; set `spec/SPEC-hint-evaluation.md` header to `Status: implemented`; check off **Hint / Move Evaluation** in `spec/BACKLOG.md` with a link to `spec/SPEC-hint-evaluation.md`; and run the full verification suite.
+**Description:** Update `SPEC.md` to document Board Coordinate Labels (`a–g` / `1–7` edges and persistent `Coords` toggle) and list `src/ui/coordinates.ts` / `tests/coordinates.test.ts` in the project structure; set `spec/SPEC-board-coordinates.md` header to `Status: implemented`; check off **Board Coordinate Labels** in `spec/BACKLOG.md` with a link to `spec/SPEC-board-coordinates.md`; and run the full verification suite.
 
 **Acceptance criteria:**
-- [x] `SPEC.md` accurately documents the shipped Hint & Move Evaluation feature
-- [x] `spec/SPEC-hint-evaluation.md` has `Status: implemented` and `spec/BACKLOG.md` checks off **Hint / Move Evaluation** linking to it
-- [x] `src/engine/` remains pure/DOM-free with ≥ 90% line/branch coverage, `vite.config.ts` CSP is unchanged, and zero runtime dependencies were added
+- [ ] `SPEC.md` accurately documents Board Coordinate Labels and updated file structure
+- [ ] `spec/SPEC-board-coordinates.md` has `Status: implemented` and `spec/BACKLOG.md` checks off **Board Coordinate Labels** linking to it
+- [ ] `src/engine/` remains pure/DOM-free with ≥ 90% line/branch coverage, `vite.config.ts` CSP is unchanged, and zero runtime dependencies were added
 
 **Verification:**
-- [x] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
-- [x] Diff check: `git status` and `git diff --stat` confirm only expected files changed
+- [ ] Full verification: `npm run typecheck && npm run lint && npm test -- --coverage && npm run build`
+- [ ] Diff check: `git status` and `git diff --stat` confirm only expected files changed
 
-**Dependencies:** Task 4
+**Dependencies:** Task 3
 
 **Files likely touched:**
 - `SPEC.md`
-- `spec/SPEC-hint-evaluation.md`
+- `spec/SPEC-board-coordinates.md`
 - `spec/BACKLOG.md`
 
 **Estimated scope:** Small (3 files)
@@ -143,6 +122,6 @@ Plan: `tasks/plan.md`
 ---
 
 ## Checkpoint: Complete
-- [x] All acceptance criteria in `spec/SPEC-hint-evaluation.md` satisfied
-- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
-- [x] Ready for human review
+- [ ] All acceptance criteria in `spec/SPEC-board-coordinates.md` satisfied
+- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
+- [ ] Ready for human review

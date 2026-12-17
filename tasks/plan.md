@@ -1,75 +1,74 @@
-# Implementation Plan: Hint & Move Evaluation
+# Implementation Plan: Board Coordinate Labels
 
-Source spec: [`spec/SPEC-hint-evaluation.md`](../spec/SPEC-hint-evaluation.md)
+Source spec: [`spec/SPEC-board-coordinates.md`](../spec/SPEC-board-coordinates.md)
 
 ## Overview
 
-Add an on-demand **Hint** (suggested move board highlight + algebraic status prompt) and an always-visible, live-updating **Advantage Bar** to **Nine Men's Morris**. Evaluation and hint search live purely in `src/engine/ai.ts` and `src/engine/notation.ts`, `GameController` manages evaluation updates and hint lifecycle without spurious sounds, and `src/ui/controls.ts`, `src/ui/renderer.ts`, and `src/styles/main.css` render a strict-CSP-compliant SVG Advantage Bar and themed hint overlays without inline `style=` attributes.
+Add `a–g` (bottom edge) and `1–7` (left edge) algebraic coordinate labels to the **Nine Men's Morris** SVG board, visible by default with a persistent, keyboard-accessible **Coords** toggle button in the top bar. Pure axis geometry constants live in `src/engine/board.ts`, preference persistence lives in `src/ui/coordinates.ts`, `GameController` manages `showCoordinates` without side effects, and `src/ui/renderer.ts`, `src/ui/controls.ts`, `src/styles/main.css`, and `src/main.ts` render and toggle the coordinate layer in place without rebuilding the board arena or violating the strict production CSP.
 
 ## Architecture Decisions
 
-- **Shared minimax core (`searchBestMoveWithScore`)**: Refactor `searchBestMove` in `src/engine/ai.ts` to return `{ move, score }` internally so `chooseAiMove` and `computeHint` share the exact same alpha-beta iterative-deepening engine without duplicating search logic.
-- **Human-perspective normalization & smooth sigmoid**: `PositionEvaluation` always normalizes `score` and `humanPercent` (`0–100`) to the Human perspective (`50` = even/draw, `100`/`0` = terminal or forced win/loss, non-terminal sigmoid `1 / (1 + Math.exp(-score / 150))` clamped to `[4, 96]`).
-- **Fast static evaluation + search refinement**: `GameController` refreshes `evaluation` after every move, Undo, and New Game using fast `evaluatePosition(game)` (zero lag), and refines it with the deeper depth-4 search score whenever `requestHint()` runs.
-- **Difficulty-independent Hint strength**: `computeHint` always runs up to depth 4 within a 350ms budget regardless of the selected Machine difficulty so beginners on Easy still receive strong tactical suggestions.
-- **Strict-CSP Advantage Bar via inline SVG**: Because `vite.config.ts` enforces `"style-src 'self'"`, the Advantage Bar uses `<svg viewBox="0 0 100 8" preserveAspectRatio="none">` with `<rect width="${humanPercent}">` geometry attributes—zero inline `style=` attributes, pixel-consistent across browsers, and updated in place without re-rendering `.arena`.
-- **Distinct hint visual language**: Introduce `--accent-hint` / `--accent-hint-soft` (violet/purple family, distinct from legal green, selection amber, capture red, machine-move blue, and mill gold) plus `--eval-human` / `--eval-machine` / `--eval-midline` across all 4 themes and the `@media (prefers-color-scheme: dark)` pre-bootstrap fallback.
+- **Single source of truth for axis geometry (`src/engine/board.ts`)**: Export `FILE_LABELS` (`a`–`g`), `RANK_LABELS` (`7`–`1`), and `GRID_AXIS_COORDS` (`[60, 140, 220, 300, 380, 460, 540]`) derived from `GRID_OFFSET` and `GRID_STEP` so visual labels can never drift from `NODE_COORDS` or `NODE_LABELS`.
+- **Dedicated persistence module (`src/ui/coordinates.ts`)**: Mirror `src/ui/theme.ts` and `src/ui/sound.ts` with `COORDINATES_STORAGE_KEY = 'nine-men-morris:show-coordinates'`, `DEFAULT_SHOW_COORDINATES = true`, `resolveInitialShowCoordinates()`, and `saveShowCoordinates(show)`, guarding all `window`/`localStorage` access.
+- **Zero-shift placement inside existing `600×600` viewBox**: Place rank labels (`7`–`1`) at `x = 16`, `y = GRID_AXIS_COORDS[row]` and file labels (`a`–`g`) at `x = GRID_AXIS_COORDS[col]`, `y = 584` inside `<g class="board-coords" aria-hidden="true">`. Outer focus rings (`r = 29`) stay within `31..569`, leaving clean visual clearance with zero overlap and zero layout shift when toggled.
+- **In-place CSS visibility toggle (`data-coords`)**: Keep `showCoordinates` out of `isSameArena(...)` and update `shell.arena.setAttribute('data-coords', view.showCoordinates ? 'visible' : 'hidden')` in place inside `renderApp`, hiding `.board-coords` via `.arena[data-coords='hidden'] .board-coords { display: none; }`. Toggling never rebuilds `.arena`, never replays piece animations, never disrupts board focus, and uses zero inline `style=` attributes.
+- **Accessible top-bar toggle (`src/ui/controls.ts`)**: Render a compact `.coords-btn` (`type="button"`, `data-action="toggle-coords"`, `aria-pressed`, stable `aria-label="Show board coordinates"`) with a crisp inline SVG icon and `Coords` label, styled with existing theme tokens across all 4 themes and the OS dark-mode fallback.
 
 ## Dependency Graph
 
 ```text
-src/engine/ai.ts + src/engine/notation.ts (evaluatePosition, computeHint, formatSingleMoveNotation)
+src/engine/board.ts (FILE_LABELS, RANK_LABELS, GRID_AXIS_COORDS)
     │
-    ├──► tests/ai.test.ts + tests/notation.test.ts
+    ├──► tests/board.test.ts
     │
-    └──► src/ui/controller.ts (evaluation, activeHint, canRequestHint, requestHint)
+    └──► src/ui/coordinates.ts (resolveInitialShowCoordinates, saveShowCoordinates)
              │
-             ├──► tests/controller.test.ts
+             ├──► tests/coordinates.test.ts
              │
-             ├──► src/ui/renderer.ts + src/styles/main.css (CSP-safe Advantage Bar, in-place updates)
-             │
-             └──► src/ui/controls.ts + src/ui/renderer.ts + src/main.ts (Hint button, board overlays, status text)
+             └──► src/ui/controller.ts (showCoordinates, toggleCoordinates)
                       │
-                      └──► tests/renderer.test.ts (Advantage Bar meter, Hint button, SVG overlays, focus/animation safety)
+                      ├──► tests/controller.test.ts
+                      │
+                      └──► src/ui/controls.ts + src/ui/renderer.ts + src/styles/main.css + src/main.ts
+                               │
+                               └──► tests/renderer.test.ts (SVG labels, toggle button, in-place visibility, persistence)
 ```
 
 ## Task List
 
-### Phase 1: Pure Engine & Controller State
-- [x] Task 1: Add pure position evaluation, `computeHint`, and single-move notation (`src/engine/ai.ts`, `src/engine/notation.ts`) with unit tests
-- [x] Task 2: Integrate `evaluation`, `activeHint`, and `requestHint()` into `GameController` (`src/ui/controller.ts`) with unit tests
+### Phase 1: Pure Axis Metadata, Persistence & Controller State
+- [ ] Task 1: Export pure coordinate axis constants (`FILE_LABELS`, `RANK_LABELS`, `GRID_AXIS_COORDS`) in `src/engine/board.ts` with alignment tests
+- [ ] Task 2: Add coordinate preference persistence (`src/ui/coordinates.ts`) and `showCoordinates` / `toggleCoordinates()` in `GameController` (`src/ui/controller.ts`) with unit tests
 
 ### Checkpoint: Phase 1
-- [x] `npm test`, `npm run typecheck`, and `npm run lint` pass
-- [x] `src/engine/` remains 100% pure/DOM-free with ≥ 90% line/branch coverage
-- [x] Evaluation normalization, hint search bounds, notation formatting, and controller lifecycle are verified
+- [ ] `npm test`, `npm run typecheck`, and `npm run lint` pass
+- [ ] `src/engine/` remains 100% pure/DOM-free with ≥ 90% line/branch coverage
+- [ ] Axis alignment, `localStorage` fallback/persistence, and controller toggle behavior are verified
 
-### Phase 2: Advantage Bar & Hint UI
-- [x] Task 3: Add always-visible, CSP-safe SVG Advantage Bar (`src/ui/renderer.ts`, `src/styles/main.css`) with DOM tests
-- [x] Task 4: Add header Hint button, SVG board hint overlays, status prompt, legend swatch, and bootstrap wiring (`src/ui/controls.ts`, `src/ui/renderer.ts`, `src/styles/main.css`, `src/main.ts`) with DOM tests
+### Phase 2: SVG Coordinate Labels, Top-Bar Toggle & Styling
+- [ ] Task 3: Render `.board-coords` SVG labels, add top-bar `Coords` toggle button, wire `data-coords` in-place visibility and `bootstrap()` persistence, add theme-tokenized styles (`src/ui/controls.ts`, `src/ui/renderer.ts`, `src/styles/main.css`, `src/main.ts`), and add DOM tests
 
 ### Checkpoint: Phase 2
-- [x] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
-- [x] Zero inline `style=` attributes; board focus and piece motion animations are unaffected by Hint or Advantage Bar updates
+- [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
+- [ ] Zero inline `style=` attributes; toggling coordinates updates in place without re-rendering `.arena`, replaying animations, playing sounds, or disrupting focus
 
 ### Phase 3: Spec Closure & Final Verification
-- [x] Task 5: Fold changes into `SPEC.md`, mark `spec/SPEC-hint-evaluation.md` implemented, update `spec/BACKLOG.md`, and run full verification
+- [ ] Task 4: Fold changes into `SPEC.md`, mark `spec/SPEC-board-coordinates.md` implemented, update `spec/BACKLOG.md`, and run full verification
 
 ### Checkpoint: Complete
-- [x] All acceptance criteria in `spec/SPEC-hint-evaluation.md` satisfied
-- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
-- [x] Ready for human review
+- [ ] All acceptance criteria in `spec/SPEC-board-coordinates.md` satisfied
+- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
+- [ ] Ready for human review
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| Inline `style=` attribute used for Advantage Bar fill width violates production CSP | High | Render the meter bar using `<svg viewBox="0 0 100 8">` `<rect width="...">` geometry attributes; verify zero `style=` attributes in `tests/renderer.test.ts`. |
-| Hint overlay triggers full board re-render that replays piece motion animations | Med | Include `activeHint` in `isSameArena(...)` while `detectMoveTransition` compares `lastMove` / `historyLength`, ensuring piece animations never replay on Hint toggle. |
-| Updating Advantage Bar re-renders `.arena` and disrupts keyboard focus | Med | Mount `.eval-bar` in `mountShell` and update `<rect width>`, readout text, and `aria-valuenow` in place inside `renderApp`, verified by DOM tests. |
-| Hint search blocks UI on complex flying/moving positions | Med | Cap `computeHint` at depth 4 and a 350ms deadline; make repeated clicks while `activeHint` is already active a no-op. |
-| Hint colors clash with existing highlight rings in one of the 4 themes | Low | Tokenize `--accent-hint` / `--accent-hint-soft` in a distinct violet hue across all 4 themes + OS dark-mode fallback with WCAG AA contrast. |
+| Coordinate labels overlap outer stones, halos, or focus rings (`31..569`) | Med | Position labels at `x = 16` (ranks) and `y = 584` (files) with `font-size: 13px`, leaving ~15px clearance from the `r = 29` focus ring and ~16px from the SVG edge; verify coordinates in DOM tests. |
+| Toggling coordinates rebuilds `.arena`, disrupting keyboard focus or replaying animations | Med | Exclude `showCoordinates` from `isSameArena(...)` and toggle `data-coords` on `shell.arena` in place via CSS; assert in `tests/renderer.test.ts` that `.board-svg` node identity and focus are preserved. |
+| Inline `style=` attribute used for show/hide violates production CSP | High | Use `data-coords="visible" | "hidden"` attribute + CSS rule in `src/styles/main.css`; verify zero `style=` attributes in `tests/renderer.test.ts`. |
+| Label contrast falls below WCAG AA on one of the 4 themes | Low | Use existing WCAG-verified `--text-secondary` token against `--bg-board` across all 4 themes + OS dark-mode fallback. |
 
 ## Open Questions
 
-None — all design decisions were confirmed in [`spec/SPEC-hint-evaluation.md`](../spec/SPEC-hint-evaluation.md).
+None — all design decisions were confirmed in [`spec/SPEC-board-coordinates.md`](../spec/SPEC-board-coordinates.md).
