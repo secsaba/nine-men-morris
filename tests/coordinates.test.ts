@@ -54,4 +54,20 @@ describe('coordinates preference utilities', () => {
     expect(resolveInitialShowCoordinates()).toBe(true);
     expect(() => saveShowCoordinates(false)).not.toThrow();
   });
+
+  it('degrades safely when localStorage is unavailable', () => {
+    const originalDescriptor = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: undefined,
+    });
+    try {
+      expect(resolveInitialShowCoordinates()).toBe(true);
+      expect(() => saveShowCoordinates(false)).not.toThrow();
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(window, 'localStorage', originalDescriptor);
+      }
+    }
+  });
 });

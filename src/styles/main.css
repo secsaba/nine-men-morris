@@ -141,7 +141,7 @@
   --border-subtle: #c9ae89;
   --border-board: #4a2c15;
   --text-primary: #2b1a0d;
-  --text-secondary: #664830;
+  --text-secondary: #5f422b;
   --text-on-accent: #fbf5ea;
 
   --stone-human-fill: #fff9ed;
@@ -399,8 +399,13 @@ body {
   display: none;
 }
 
-.mute-btn[aria-pressed='true'],
+.mute-btn[aria-pressed='true'] {
+  color: var(--text-secondary);
+}
+
 .coords-btn[aria-pressed='false'] {
+  border-color: var(--border-subtle);
+  border-style: dashed;
   color: var(--text-secondary);
 }
 

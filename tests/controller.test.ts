@@ -1274,7 +1274,6 @@ describe('GameController interactions', () => {
   });
 
   it('defaults showCoordinates to true and toggles without sounds or state side effects', () => {
-    vi.useFakeTimers();
     const views: ViewState[] = [];
     const spy = createSpySoundPlayer(false);
     const movingState: GameState = {

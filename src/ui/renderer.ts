@@ -57,6 +57,10 @@ export interface RendererCallbacks {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+// Board coordinate label positions inside the 600x600 viewBox, clear of outer focus rings (29.5..570.5)
+const RANK_LABEL_X = 16;
+const FILE_LABEL_Y = 584;
+
 function svgEl<K extends keyof SVGElementTagNameMap>(
   tag: K,
   attrs: Readonly<Record<string, string | number>> = {},
@@ -560,7 +564,7 @@ function renderBoardSvg(
   const coordsGroup = svgEl('g', { class: 'board-coords', 'aria-hidden': 'true' });
   for (let row = 0; row < RANK_LABELS.length; row += 1) {
     const label = svgEl('text', {
-      x: 16,
+      x: RANK_LABEL_X,
       y: GRID_AXIS_COORDS[row]!,
       'text-anchor': 'middle',
       'dominant-baseline': 'central',
@@ -572,7 +576,7 @@ function renderBoardSvg(
   for (let col = 0; col < FILE_LABELS.length; col += 1) {
     const label = svgEl('text', {
       x: GRID_AXIS_COORDS[col]!,
-      y: 584,
+      y: FILE_LABEL_Y,
       'text-anchor': 'middle',
       'dominant-baseline': 'central',
       class: 'board-coord-label board-coord-label--file',
