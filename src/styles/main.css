@@ -442,7 +442,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 48px;
+  min-height: 3rem;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
@@ -1143,7 +1143,7 @@ body {
     align-items: flex-start;
     justify-content: center;
     gap: 4px;
-    min-height: 68px;
+    min-height: 4.25rem;
     padding: 10px 14px;
   }
 
@@ -1169,5 +1169,11 @@ body {
   .player-panel {
     gap: 10px;
     padding: 12px 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .status-banner {
+    min-height: 5.5rem;
   }
 }

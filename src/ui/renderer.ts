@@ -135,7 +135,7 @@ function getStatusText(view: ViewState): {
   if (game.pendingCapture) {
     return {
       primary: 'Mill formed! Remove a Machine piece',
-      hint: hintOverride ?? 'Click any highlighted dark stone',
+      hint: hintOverride ?? 'Select any highlighted dark stone',
       dotClass: 'status-dot--capture',
     };
   }
@@ -152,13 +152,13 @@ function getStatusText(view: ViewState): {
   if (view.selectedNode !== null) {
     return {
       primary: flying ? 'Your turn — fly to any spot' : 'Your turn — pick a move',
-      hint: hintOverride ?? 'Pick a green spot, or same stone to cancel',
+      hint: hintOverride ?? 'Pick a marked spot, or the same stone to cancel',
       dotClass: 'status-dot--human',
     };
   }
 
   const defaultMoveHint = flying
-    ? '3 pieces left: you may jump to any empty spot'
+    ? '3 pieces left — jump to any empty spot'
     : 'Slide along any board line';
   return {
     primary: flying ? 'Your turn — select a piece to fly' : 'Your turn — select a piece to move',

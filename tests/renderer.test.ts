@@ -130,8 +130,59 @@ describe('renderer (DOM)', () => {
     expect(root.querySelector('.status-main')?.textContent).toBe(
       'Mill formed! Remove a Machine piece',
     );
+    expect(root.querySelector('.status-hint')?.textContent).toBe(
+      'Select any highlighted dark stone',
+    );
 
-    // Moving & Flying
+    // Moving (unselected, selected, and selected with activeHint)
+    const movingBoard = Array.from({ length: 24 }, () => null) as GameState['board'][number][];
+    movingBoard[0] = 'human';
+    movingBoard[1] = 'human';
+    movingBoard[2] = 'human';
+    movingBoard[3] = 'human';
+    movingBoard[4] = 'machine';
+    movingBoard[5] = 'machine';
+    movingBoard[6] = 'machine';
+    movingBoard[7] = 'machine';
+    const movingGame: GameState = {
+      ...createInitialState(),
+      board: movingBoard,
+      phase: 'moving',
+      unplaced: { human: 0, machine: 0 },
+    };
+    renderApp(root, makeView({ game: movingGame }), callbacks);
+    expect(root.querySelector('.status-main')?.textContent).toBe(
+      'Your turn — select a piece to move',
+    );
+    expect(root.querySelector('.status-hint')?.textContent).toBe('Slide along any board line');
+
+    renderApp(
+      root,
+      makeView({ game: movingGame, selectedNode: 1, legalDestinations: [9] }),
+      callbacks,
+    );
+    expect(root.querySelector('.status-main')?.textContent).toBe('Your turn — pick a move');
+    expect(root.querySelector('.status-hint')?.textContent).toBe(
+      'Pick a marked spot, or the same stone to cancel',
+    );
+
+    renderApp(
+      root,
+      makeView({
+        game: movingGame,
+        selectedNode: 1,
+        legalDestinations: [9],
+        activeHint: {
+          move: { type: 'move', from: 1, to: 9 },
+          evaluation: { score: 100, humanPercent: 65, source: 'search' },
+        },
+      }),
+      callbacks,
+    );
+    expect(root.querySelector('.status-main')?.textContent).toBe('Your turn — pick a move');
+    expect(root.querySelector('.status-hint')?.textContent).toBe('Suggested: move d7–d6');
+
+    // Flying (unselected & selected)
     const flyingBoard = Array.from({ length: 24 }, () => null) as GameState['board'][number][];
     flyingBoard[0] = 'human';
     flyingBoard[1] = 'human';
@@ -149,6 +200,19 @@ describe('renderer (DOM)', () => {
     renderApp(root, makeView({ game: flyingGame }), callbacks);
     expect(root.querySelector('.status-main')?.textContent).toBe(
       'Your turn — select a piece to fly',
+    );
+    expect(root.querySelector('.status-hint')?.textContent).toBe(
+      '3 pieces left — jump to any empty spot',
+    );
+
+    renderApp(
+      root,
+      makeView({ game: flyingGame, selectedNode: 0, legalDestinations: [8, 9] }),
+      callbacks,
+    );
+    expect(root.querySelector('.status-main')?.textContent).toBe('Your turn — fly to any spot');
+    expect(root.querySelector('.status-hint')?.textContent).toBe(
+      'Pick a marked spot, or the same stone to cancel',
     );
 
     // Win
