@@ -151,10 +151,8 @@ function getStatusText(view: ViewState): {
   const flying = canPlayerFly(game, 'human');
   if (view.selectedNode !== null) {
     return {
-      primary: flying
-        ? 'Your turn — fly to any highlighted spot'
-        : 'Your turn — choose a highlighted destination',
-      hint: hintOverride ?? 'Click a green spot to move, or click your stone again to cancel',
+      primary: flying ? 'Your turn — fly to any spot' : 'Your turn — pick a move',
+      hint: hintOverride ?? 'Pick a green spot, or same stone to cancel',
       dotClass: 'status-dot--human',
     };
   }

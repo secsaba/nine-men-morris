@@ -442,6 +442,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 48px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
@@ -455,6 +456,7 @@ body {
   gap: 10px;
   font-size: 0.96rem;
   font-weight: 600;
+  line-height: 1.3;
 }
 
 .status-dot {
@@ -486,6 +488,7 @@ body {
 
 .status-hint {
   font-size: 0.82rem;
+  line-height: 1.35;
   color: var(--text-secondary);
 }
 
@@ -1135,6 +1138,15 @@ body {
 }
 
 @media (max-width: 920px) {
+  .status-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
+    min-height: 68px;
+    padding: 10px 14px;
+  }
+
   .arena {
     grid-template-columns: 1fr;
     max-width: 560px;
