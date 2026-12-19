@@ -450,4 +450,209 @@ describe('historyPanel component', () => {
     expect(copyBtn.textContent).toBe('Copy');
     expect(liveStatus.textContent).toBe('');
   });
+
+  it('preserves focus inside .history-list when background history updates arrive during replay', () => {
+    const callbacks = makeCallbacks();
+    const refs = createHistoryPanel(() => callbacks);
+    document.body.appendChild(refs.element);
+
+    const history1 = [makeEntry(1, 'human', 'd7'), makeEntry(2, 'machine', 'd1')];
+    updateHistoryPanel(refs, {
+      history: history1,
+      startingPlayer: 'human',
+      replayPly: 1,
+      isReplaying: true,
+    });
+
+    const ply1Btn = refs.element.querySelector<HTMLButtonElement>('[data-ply="1"]')!;
+    ply1Btn.focus();
+    expect(document.activeElement).toBe(ply1Btn);
+
+    // Background move appends ply 3 -> rebuilds body, focus moves to rebuilt ply 1 button
+    const history2 = [...history1, makeEntry(3, 'human', 'a7')];
+    updateHistoryPanel(refs, {
+      history: history2,
+      startingPlayer: 'human',
+      replayPly: 1,
+      isReplaying: true,
+    });
+    const rebuiltPly1Btn = refs.element.querySelector<HTMLButtonElement>('[data-ply="1"]')!;
+    expect(rebuiltPly1Btn).not.toBe(ply1Btn);
+    expect(document.activeElement).toBe(rebuiltPly1Btn);
+
+    // At ply 0 with focus on .history-list -> background append keeps focus on rebuilt .history-list
+    updateHistoryPanel(refs, {
+      history: history2,
+      startingPlayer: 'human',
+      replayPly: 0,
+      isReplaying: true,
+    });
+    const listBefore = refs.element.querySelector<HTMLOListElement>('.history-list')!;
+    listBefore.focus();
+    const history3 = [...history2, makeEntry(4, 'machine', 'g7')];
+    updateHistoryPanel(refs, {
+      history: history3,
+      startingPlayer: 'human',
+      replayPly: 0,
+      isReplaying: true,
+    });
+    const listAfter = refs.element.querySelector<HTMLOListElement>('.history-list')!;
+    expect(listAfter).not.toBe(listBefore);
+    expect(document.activeElement).toBe(listAfter);
+  });
+
+  it('handles out-of-order concurrent Copy clicks, timer reset, rejection, and connected dispose cancellation', async () => {
+    vi.useFakeTimers();
+    let resolveFirst!: (value: boolean) => void;
+    let resolveSecond!: (value: boolean) => void;
+    const onCopyTranscript = vi
+      .fn<() => Promise<boolean>>()
+      .mockImplementationOnce(() => new Promise((r) => (resolveFirst = r)))
+      .mockImplementationOnce(() => new Promise((r) => (resolveSecond = r)));
+
+    const callbacks = makeCallbacks({ onCopyTranscript });
+    const refs = createHistoryPanel(() => callbacks);
+    document.body.appendChild(refs.element);
+
+    updateHistoryPanel(refs, {
+      history: [makeEntry(1, 'human', 'd7')],
+      startingPlayer: 'human',
+      replayPly: null,
+      isReplaying: false,
+    });
+
+    const copyBtn = refs.element.querySelector<HTMLButtonElement>(
+      '[data-action="copy-transcript"]',
+    )!;
+    const liveStatus = refs.element.querySelector('[aria-live="polite"]')!;
+
+    // Out-of-order resolution: fast #2 (true) wins over slow #1 (false)
+    copyBtn.click();
+    await Promise.resolve();
+    copyBtn.click();
+    await Promise.resolve();
+    resolveSecond(true);
+    await vi.waitFor(() => {
+      expect(copyBtn.textContent).toBe('Copied');
+    });
+    expect(liveStatus.textContent).toBe('Transcript copied to clipboard');
+
+    resolveFirst(false);
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(copyBtn.textContent).toBe('Copied');
+    expect(liveStatus.textContent).toBe('Transcript copied to clipboard');
+
+    // Second click at t=1000ms resets the 1500ms timer so 'Copied' persists until t=2500ms
+    vi.advanceTimersByTime(1000);
+    onCopyTranscript.mockResolvedValueOnce(true);
+    copyBtn.click();
+    for (let i = 0; i < 6; i += 1) {
+      await Promise.resolve();
+    }
+    expect(copyBtn.textContent).toBe('Copied');
+    vi.advanceTimersByTime(1000);
+    expect(copyBtn.textContent).toBe('Copied');
+    vi.advanceTimersByTime(500);
+    expect(copyBtn.textContent).toBe('Copy');
+
+    // Rejected promise shows Copy failed without unhandled rejection
+    onCopyTranscript.mockRejectedValueOnce(new Error('denied'));
+    copyBtn.click();
+    await vi.waitFor(() => expect(copyBtn.textContent).toBe('Copy failed'));
+    expect(liveStatus.textContent).toBe('Failed to copy transcript');
+    vi.advanceTimersByTime(1500);
+    expect(copyBtn.textContent).toBe('Copy');
+
+    // Connected disposeHistoryPanel cancels in-flight promise
+    let resolveLate!: (value: boolean) => void;
+    onCopyTranscript.mockImplementationOnce(() => new Promise((r) => (resolveLate = r)));
+    copyBtn.click();
+    await Promise.resolve();
+    disposeHistoryPanel(refs);
+    resolveLate(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    vi.advanceTimersByTime(1500);
+    expect(copyBtn.textContent).toBe('Copy');
+  });
+
+  it('ignores modifiers/unrelated keys, leaves live Escape unhandled, clears focus on focusout, and focuses last move on End', () => {
+    const callbacks = makeCallbacks();
+    const refs = createHistoryPanel(() => callbacks);
+    document.body.appendChild(refs.element);
+
+    const externalBtn = document.createElement('button');
+    document.body.appendChild(externalBtn);
+
+    const history = [makeEntry(1, 'human', 'd7'), makeEntry(2, 'machine', 'd1')];
+    updateHistoryPanel(refs, {
+      history,
+      startingPlayer: 'human',
+      replayPly: null,
+      isReplaying: false,
+    });
+
+    const list = refs.element.querySelector<HTMLOListElement>('.history-list')!;
+    const buttons = Array.from(
+      refs.element.querySelectorAll<HTMLButtonElement>('.history-move-btn'),
+    );
+
+    // Modifiers & Tab & live Escape do not preventDefault or call callbacks
+    for (const init of [
+      { key: 'ArrowLeft', ctrlKey: true },
+      { key: 'ArrowLeft', metaKey: true },
+      { key: 'ArrowLeft', altKey: true },
+      { key: 'Tab' },
+      { key: 'Escape' },
+    ]) {
+      const ev = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      buttons[1]?.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(false);
+    }
+    expect(callbacks.onStepReplay).not.toHaveBeenCalled();
+    expect(callbacks.onExitReplay).not.toHaveBeenCalled();
+
+    // At ply 0, ArrowLeft boundary no-op + focusout does not yank focus back from externalBtn
+    updateHistoryPanel(refs, {
+      history,
+      startingPlayer: 'human',
+      replayPly: 0,
+      isReplaying: true,
+    });
+    list.focus();
+    list.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }),
+    );
+    externalBtn.focus();
+    list.dispatchEvent(new FocusEvent('focusout', { relatedTarget: externalBtn, bubbles: true }));
+    updateHistoryPanel(refs, {
+      history,
+      startingPlayer: 'human',
+      replayPly: 1,
+      isReplaying: true,
+    });
+    expect(document.activeElement).toBe(externalBtn);
+
+    // End from ply 0 focuses final move button on return to live mode
+    updateHistoryPanel(refs, {
+      history,
+      startingPlayer: 'human',
+      replayPly: 0,
+      isReplaying: true,
+    });
+    list.focus();
+    list.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }),
+    );
+    expect(callbacks.onExitReplay).toHaveBeenCalledTimes(1);
+    updateHistoryPanel(refs, {
+      history,
+      startingPlayer: 'human',
+      replayPly: null,
+      isReplaying: false,
+    });
+    expect(document.activeElement).toBe(buttons[1]);
+  });
 });

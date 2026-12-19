@@ -1694,4 +1694,208 @@ describe('GameController interactive move history replay', () => {
     controller.destroy();
     expect(onDestroy).toHaveBeenCalledTimes(1);
   });
+
+  it('clears selectedNode and legalDestinations on replay without requestHint, and suspends/resumes pendingCapture', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const initial: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        4: 'human',
+        6: 'human',
+        8: 'machine',
+        10: 'machine',
+        12: 'machine',
+        14: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    const controller = new GameController({
+      initialState: initial,
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    // Make a move so history is non-empty, then select a piece WITHOUT requestHint
+    controller.selectNode(0);
+    controller.selectNode(7);
+    vi.advanceTimersByTime(150);
+    controller.selectNode(7);
+    expect(views.at(-1)!.selectedNode).toBe(7);
+    expect(views.at(-1)!.legalDestinations.length).toBeGreaterThan(0);
+
+    controller.stepReplay(-1);
+    expect(views.at(-1)!.selectedNode).toBeNull();
+    expect(views.at(-1)!.legalDestinations).toEqual([]);
+    controller.exitReplay();
+
+    // Now test pendingCapture suspended during replay and resumed on exit
+    const millState: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        8: 'machine',
+        10: 'machine',
+      }),
+      phase: 'placing',
+      currentPlayer: 'human',
+      unplaced: { human: 7, machine: 7 },
+    };
+    const millViews: ViewState[] = [];
+    const millController = new GameController({
+      initialState: millState,
+      onRender: (view) => millViews.push(view),
+      aiDelayMs: 100,
+    });
+
+    millController.selectNode(2); // forms mill [0,1,2] -> pendingCapture
+    expect(millViews.at(-1)!.capturableNodes.length).toBeGreaterThan(0);
+    const target = millViews.at(-1)!.capturableNodes[0]!;
+
+    millController.selectReplayPly(0);
+    expect(millViews.at(-1)!.capturableNodes).toEqual([]);
+    millController.selectNode(target); // ignored during replay
+    expect(millViews.at(-1)!.isReplaying).toBe(true);
+
+    millController.exitReplay();
+    expect(millViews.at(-1)!.capturableNodes).toContain(target);
+    millController.selectNode(target); // completes capture
+    expect(millViews.at(-1)!.game.board[target]).toBeNull();
+
+    controller.destroy();
+    millController.destroy();
+  });
+
+  it('supports multi-turn undo timeline scrub, gameOver liveResult replay, and background Machine mill+capture', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    // Play 2 rounds (4 plies)
+    controller.selectNode(0);
+    vi.advanceTimersByTime(150);
+    controller.selectNode(2);
+    vi.advanceTimersByTime(150);
+    expect(views.at(-1)!.history).toHaveLength(4);
+    const ply1Board = views.at(-1)!.game.board;
+    expect(ply1Board[0]).toBe('human');
+
+    // Enter replay at ply 1, then undo -> rewinds to ply 2 live, timeline remains scrubbable
+    controller.selectReplayPly(1);
+    controller.undo();
+    const afterUndo = views.at(-1)!;
+    expect(afterUndo.isReplaying).toBe(false);
+    expect(afterUndo.history).toHaveLength(2);
+    controller.selectReplayPly(1);
+    expect(views.at(-1)!.game.board[0]).toBe('human');
+    expect(views.at(-1)!.game.board[2]).toBeNull();
+    controller.selectReplayPly(0);
+    expect(views.at(-1)!.game.board[0]).toBeNull();
+    controller.destroy();
+
+    // gameOver replay preserves liveResult and full transcript
+    const winReady: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        4: 'human',
+        8: 'machine',
+        10: 'machine',
+        12: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      pendingCapture: true,
+      unplaced: { human: 0, machine: 0 },
+    };
+    const winViews: ViewState[] = [];
+    const winController = new GameController({
+      initialState: winReady,
+      onRender: (view) => winViews.push(view),
+    });
+    // Record a placement first so history has a ply to scrub
+    const nearWin: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        4: 'human',
+        8: 'machine',
+        10: 'machine',
+        12: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+    winController.destroy();
+
+    const nwViews: ViewState[] = [];
+    const nwController = new GameController({
+      initialState: nearWin,
+      onRender: (view) => nwViews.push(view),
+    });
+    nwController.selectNode(4);
+    nwController.selectNode(2); // completes mill [0,1,2]
+    nwController.selectNode(8); // wins (opponent reduced to 2 pieces)
+    expect(nwViews.at(-1)!.game.phase).toBe('gameOver');
+    const finalResult = nwViews.at(-1)!.game.result;
+    expect(finalResult?.kind).toBe('win');
+
+    nwController.selectReplayPly(0);
+    expect(nwViews.at(-1)!.game.result).toBeNull();
+    expect(nwViews.at(-1)!.liveResult).toEqual(finalResult);
+    expect(nwController.getTranscript()).toContain(
+      'Result: You win (opponent reduced to 2 pieces)',
+    );
+    nwController.exitReplay();
+    expect(nwViews.at(-1)!.canRequestHint).toBe(false);
+    nwController.destroy();
+
+    // Machine mill+capture completes in background during replay
+    const aiMillState: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'machine',
+        1: 'machine',
+        8: 'human',
+        10: 'human',
+        14: 'human',
+      }),
+      phase: 'placing',
+      currentPlayer: 'human',
+      unplaced: { human: 5, machine: 5 },
+    };
+    const aiViews: ViewState[] = [];
+    const aiController = new GameController({
+      initialState: aiMillState,
+      initialDifficulty: 'medium',
+      aiDelayMs: 100,
+      aiCaptureDelayMs: 120,
+      onRender: (view) => aiViews.push(view),
+    });
+    // Human plays node 20 (leaving node 2 open for Machine mill [0,1,2])
+    aiController.selectNode(20);
+    aiController.selectReplayPly(0);
+    vi.advanceTimersByTime(100); // Machine forms mill
+    vi.advanceTimersByTime(120); // Machine executes follow-up capture
+    expect(aiViews.at(-1)!.isReplaying).toBe(true);
+    expect(aiViews.at(-1)!.replayPly).toBe(0);
+    expect(aiViews.at(-1)!.isMachineThinking).toBe(false);
+    aiController.exitReplay();
+    const afterAiExit = aiViews.at(-1)!;
+    expect(afterAiExit.history[1]?.captured).not.toBeNull();
+    expect(afterAiExit.game.captured.machine).toBe(1);
+    aiController.destroy();
+  });
 });

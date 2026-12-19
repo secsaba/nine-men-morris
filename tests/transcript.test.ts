@@ -147,20 +147,32 @@ describe('transcript helpers', () => {
       this: HTMLAnchorElement,
     ) {
       expect(this.getAttribute('href')).toBe('blob:test-transcript');
-      expect(this.getAttribute('download')).toBe(TRANSCRIPT_FILENAME);
+      expect(this.getAttribute('download')).toBe('.._bad_name.txt');
+      expect(this.getAttribute('rel')).toBe('noopener');
       expect(this.className).toBe('sr-only');
       expect(this.hasAttribute('style')).toBe(false);
     });
 
-    const ok = downloadTextFile(TRANSCRIPT_FILENAME, "Nine Men's Morris");
+    const ok = downloadTextFile('../bad:name.txt', "Nine Men's Morris");
     expect(ok).toBe(true);
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(document.querySelector('a')).toBeNull();
     expect(revokeObjectURL).not.toHaveBeenCalled();
 
-    vi.runAllTimers();
+    vi.advanceTimersByTime(999);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:test-transcript');
+
+    // Cleans up link and revokes object URL even if link.click() throws
+    clickSpy.mockImplementationOnce(() => {
+      throw new Error('click blocked');
+    });
+    expect(downloadTextFile(TRANSCRIPT_FILENAME, 'test')).toBe(false);
+    expect(document.querySelector('a')).toBeNull();
+    vi.advanceTimersByTime(1000);
+    expect(revokeObjectURL).toHaveBeenCalledTimes(2);
   });
 
   it('returns false without throwing when URL.createObjectURL is unavailable or throws', () => {

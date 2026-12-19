@@ -101,6 +101,7 @@ function triggerCopy(refs: HistoryPanelRefs, getCallbacks: () => HistoryPanelCal
     clearTimeout(refs.copyTimer);
     refs.copyTimer = null;
   }
+  refs.copyStatus.textContent = '';
 
   Promise.resolve()
     .then(() => getCallbacks().onCopyTranscript())
@@ -153,8 +154,12 @@ function handleListKeyDown(event: KeyboardEvent, refs: HistoryPanelRefs): void {
       runNav(canStepBack, () => callbacks.onSelectReplayPly(0));
       break;
     case 'End':
-    case 'Escape':
       runNav(canStepForward, () => callbacks.onExitReplay());
+      break;
+    case 'Escape':
+      if (canStepForward) {
+        runNav(true, () => callbacks.onExitReplay());
+      }
       break;
   }
 }
@@ -260,6 +265,7 @@ function rebuildHistoryBody(
   refs.body.append(colHeaders, list);
 }
 
+// Note: relies on .history-list { position: relative } and non-positioned .history-row so offsetTop is relative to list
 function scrollButtonIntoList(list: HTMLOListElement, button: HTMLButtonElement): void {
   const itemTop = button.offsetTop;
   const itemBottom = itemTop + button.offsetHeight;
@@ -416,7 +422,15 @@ export function updateHistoryPanel(refs: HistoryPanelRefs, state: HistoryPanelSt
   const historyChanged =
     refs.lastHistory !== state.history || refs.lastStartingPlayer !== state.startingPlayer;
 
+  let restoreListFocus = false;
+  let focusedPly: number | null = null;
   if (historyChanged) {
+    const active = document.activeElement;
+    if (refs.listEl !== null && active instanceof Node && refs.listEl.contains(active)) {
+      restoreListFocus = true;
+      const plyAttr = active instanceof Element ? active.getAttribute('data-ply') : null;
+      focusedPly = plyAttr !== null ? Number(plyAttr) : null;
+    }
     rebuildHistoryBody(refs, state.history, state.startingPlayer);
     refs.lastHistory = state.history;
     refs.lastStartingPlayer = state.startingPlayer;
@@ -430,6 +444,11 @@ export function updateHistoryPanel(refs: HistoryPanelRefs, state: HistoryPanelSt
 
   if (selectionChanged) {
     syncActiveSelection(refs, state);
+  }
+
+  if (restoreListFocus && refs.listEl !== null && !refs.listEl.contains(document.activeElement)) {
+    const target = (focusedPly !== null ? refs.moveButtons.get(focusedPly) : null) ?? refs.listEl;
+    target.focus();
   }
 
   refs.lastState = state;

@@ -2136,49 +2136,117 @@ describe('renderer (DOM)', () => {
 
   it('suppresses piece motion animations across replay entry, scrubbing, and exit and clears pending board focus', () => {
     const callbacks = makeCallbacks();
-    const s0 = createInitialState();
-    const s1: GameState = {
-      ...s0,
-      board: s0.board.map((cell, idx) => (idx === 1 ? 'human' : cell)),
-      currentPlayer: 'machine',
-      unplaced: { human: 8, machine: 9 },
-      lastMove: { player: 'human', action: 'place', from: null, to: 1, captured: null },
+    const animateCalls: unknown[] = [];
+    const proto = SVGElement.prototype as unknown as {
+      animate?: (
+        keyframes: Keyframe[] | PropertyIndexedKeyframes,
+        opts?: KeyframeAnimationOptions,
+      ) => unknown;
     };
-    const history = [
-      {
-        ply: 1,
-        player: 'human' as const,
-        action: 'place' as const,
-        from: null,
-        to: 1,
-        captured: null,
-        notation: 'd7',
-      },
-    ];
+    const originalAnimate = proto.animate;
+    proto.animate = vi.fn((keyframes, opts) => {
+      animateCalls.push({ keyframes, opts });
+      return { onfinish: null, oncancel: null };
+    });
 
-    renderApp(root, makeView({ game: s0, history: [] }), callbacks);
-    const node0 = root.querySelector<SVGGElement>('[data-node="0"]');
-    node0?.focus();
-    expect(document.activeElement).toBe(node0);
+    try {
+      const s0 = createInitialState();
+      const s1: GameState = {
+        ...s0,
+        board: s0.board.map((cell, idx) => (idx === 1 ? 'human' : cell)),
+        currentPlayer: 'machine',
+        unplaced: { human: 8, machine: 9 },
+        lastMove: { player: 'human', action: 'place', from: null, to: 1, captured: null },
+      };
+      const s2: GameState = {
+        ...s1,
+        board: s1.board.map((cell, idx) => (idx === 9 ? 'machine' : cell)),
+        currentPlayer: 'human',
+        unplaced: { human: 8, machine: 8 },
+        lastMove: { player: 'machine', action: 'place', from: null, to: 9, captured: null },
+      };
+      const s3Slide: GameState = {
+        ...s2,
+        phase: 'moving',
+        board: s2.board.map((cell, idx) => {
+          if (idx === 1) return null;
+          if (idx === 2) return 'human';
+          return cell;
+        }),
+        lastMove: { player: 'human', action: 'move', from: 1, to: 2, captured: null },
+      };
+      const history1 = [
+        {
+          ply: 1,
+          player: 'human' as const,
+          action: 'place' as const,
+          from: null,
+          to: 1,
+          captured: null,
+          notation: 'd7',
+        },
+      ];
+      const history2 = [
+        ...history1,
+        {
+          ply: 2,
+          player: 'machine' as const,
+          action: 'place' as const,
+          from: null,
+          to: 9,
+          captured: null,
+          notation: 'd6',
+        },
+      ];
 
-    // Enter replay -> no animation
-    renderApp(root, makeView({ game: s0, history, replayPly: 0, isReplaying: true }), callbacks);
-    expect(root.querySelector('.stone-visual--placed')).toBeNull();
-    expect(root.querySelector('.animation-layer')).toBeNull();
+      // Start live at s1 with focus on board node 0
+      renderApp(root, makeView({ game: s1, history: history1 }), callbacks);
+      const node0 = root.querySelector<SVGGElement>('[data-node="0"]');
+      node0?.focus();
+      expect(document.activeElement).toBe(node0);
 
-    // Focus a history control before exiting replay
-    const liveBtn = root.querySelector<HTMLButtonElement>('[data-action="replay-live"]')!;
-    liveBtn.focus();
+      // Enter replay at s0 WITHOUT clicking/focusing any outside button (simulates keyboard ArrowLeft)
+      renderApp(
+        root,
+        makeView({ game: s0, history: history2, replayPly: 0, isReplaying: true }),
+        callbacks,
+      );
+      expect(root.querySelector('.stone-visual--placed')).toBeNull();
+      expect(root.querySelector('.animation-layer')).toBeNull();
 
-    // Exit replay back to live -> no animation and does not steal focus back to node 0
-    renderApp(
-      root,
-      makeView({ game: s1, history, replayPly: null, isReplaying: false }),
-      callbacks,
-    );
-    expect(root.querySelector('.stone-visual--placed')).toBeNull();
-    expect(root.querySelector('.animation-layer')).toBeNull();
-    expect(document.activeElement).not.toBe(root.querySelector('[data-node="0"]'));
+      // Scrub forward to s1 (place) and s3Slide (slide) during replay -> still zero animations
+      renderApp(
+        root,
+        makeView({ game: s1, history: history2, replayPly: 1, isReplaying: true }),
+        callbacks,
+      );
+      renderApp(
+        root,
+        makeView({ game: s3Slide, history: history2, replayPly: 1, isReplaying: true }),
+        callbacks,
+      );
+      expect(root.querySelector('.stone-visual--placed')).toBeNull();
+      expect(root.querySelector('.animation-layer')).toBeNull();
+      expect(animateCalls).toHaveLength(0);
+
+      // Exit replay to s2 (where historyLength jumped 1 -> 2 compared to live, 2 -> 2 from replay)
+      renderApp(
+        root,
+        makeView({ game: s2, history: history2, replayPly: null, isReplaying: false }),
+        callbacks,
+      );
+      expect(root.querySelector('.stone-visual--placed')).toBeNull();
+      expect(root.querySelector('.animation-layer')).toBeNull();
+      expect(animateCalls).toHaveLength(0);
+      // pendingNodeFocus was cleared by entering replay, so focus must NOT snap back to node 0
+      expect(document.activeElement).not.toBe(root.querySelector('[data-node="0"]'));
+    } finally {
+      if (originalAnimate === undefined) {
+        delete proto.animate;
+      } else {
+        proto.animate = originalAnimate;
+      }
+    }
   });
 
   it('handles scoped app-root keyboard shortcuts while ignoring inputs, history list, modifiers, and vertical arrows', () => {
@@ -2195,14 +2263,39 @@ describe('renderer (DOM)', () => {
       },
     ];
 
+    // Empty history: ArrowLeft is ignored without preventDefault
+    renderApp(root, makeView({ history: [], replayPly: null, isReplaying: false }), callbacks);
+    const emptyArrow = new KeyboardEvent('keydown', {
+      key: 'ArrowLeft',
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(emptyArrow);
+    expect(emptyArrow.defaultPrevented).toBe(false);
+    expect(callbacks.onStepReplay).not.toHaveBeenCalled();
+
     // Live mode: ArrowLeft steps back; ArrowRight/Home/End/Escape/ArrowUp/ArrowDown do not trigger
     renderApp(root, makeView({ history, replayPly: null, isReplaying: false }), callbacks);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(callbacks.onStepReplay).toHaveBeenCalledWith(-1);
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    for (const key of ['ArrowRight', 'Home', 'End', 'Escape', 'ArrowUp', 'ArrowDown']) {
+      const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      document.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(false);
+    }
+    expect(callbacks.onStepReplay).toHaveBeenCalledTimes(1);
+    expect(callbacks.onSelectReplayPly).not.toHaveBeenCalled();
+    expect(callbacks.onExitReplay).not.toHaveBeenCalled();
+
+    // Already defaultPrevented event is ignored
+    const prevented = new KeyboardEvent('keydown', {
+      key: 'ArrowLeft',
+      bubbles: true,
+      cancelable: true,
+    });
+    prevented.preventDefault();
+    document.dispatchEvent(prevented);
     expect(callbacks.onStepReplay).toHaveBeenCalledTimes(1);
 
     // Modifier keys ignored
@@ -2253,6 +2346,20 @@ describe('renderer (DOM)', () => {
     unmountApp(root);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(callbacks.onStepReplay).toHaveBeenCalledTimes(3);
+
+    // Re-mounting after unmountApp binds exactly one keydown listener
+    renderApp(root, makeView({ history, replayPly: null, isReplaying: false }), callbacks);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(callbacks.onStepReplay).toHaveBeenCalledTimes(4);
+
+    // Detaching root auto-disposes & removes shell from cache so re-attaching re-binds cleanly
+    root.remove();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(callbacks.onStepReplay).toHaveBeenCalledTimes(4);
+    document.body.appendChild(root);
+    renderApp(root, makeView({ history, replayPly: null, isReplaying: false }), callbacks);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(callbacks.onStepReplay).toHaveBeenCalledTimes(5);
   });
 
   it('wires move history replay, copy, and export end-to-end through bootstrap()', async () => {
@@ -2290,16 +2397,23 @@ describe('renderer (DOM)', () => {
       vi.advanceTimersByTime(400);
       expect(controller?.getViewState().history).toHaveLength(2);
 
-      // Click ply 1 button to enter replay
+      // Click ply 1 button to enter replay, then step via Next/Prev (onStepReplay)
       root.querySelector<HTMLButtonElement>('.history-move-btn[data-ply="1"]')?.click();
       expect(root.querySelector('.arena')?.getAttribute('data-replay')).toBe('active');
       expect(root.querySelector('.status-banner')?.textContent).toContain('Replay — Move 1 of 2');
       expect(root.querySelector('[style]')).toBeNull();
 
+      root.querySelector<HTMLButtonElement>('[data-action="replay-next"]')?.click();
+      expect(root.querySelector('.arena')?.getAttribute('data-replay')).toBe('live');
+      root.querySelector<HTMLButtonElement>('[data-action="replay-prev"]')?.click();
+      expect(root.querySelector('.status-banner')?.textContent).toContain('Replay — Move 1 of 2');
+
       // Copy full live transcript while replaying
-      root.querySelector<HTMLButtonElement>('[data-action="copy-transcript"]')?.click();
+      const copyBtn = root.querySelector<HTMLButtonElement>('[data-action="copy-transcript"]')!;
+      copyBtn.click();
       await vi.waitFor(() => {
         expect(writeText).toHaveBeenCalledTimes(1);
+        expect(copyBtn.textContent).toBe('Copied');
       });
       expect(writeText.mock.calls[0]?.[0]).toContain("Nine Men's Morris");
       expect(writeText.mock.calls[0]?.[0]).toContain('1. d7 | ');
@@ -2313,7 +2427,11 @@ describe('renderer (DOM)', () => {
       root.querySelector<HTMLButtonElement>('[data-action="replay-live"]')?.click();
       expect(root.querySelector('.arena')?.getAttribute('data-replay')).toBe('live');
 
+      // destroy() calls unmountApp: resets active Copy feedback and detaches root keydown listener
       controller?.destroy();
+      expect(copyBtn.textContent).toBe('Copy');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      expect(root.querySelector('.arena')?.getAttribute('data-replay')).toBe('live');
     } finally {
       clickSpy.mockRestore();
       Object.defineProperty(navigator, 'clipboard', {

@@ -1,5 +1,13 @@
 export const TRANSCRIPT_FILENAME = 'nine-men-morris-moves.txt';
 
+const REVOKE_OBJECT_URL_DELAY_MS = 1000;
+
+function sanitizeDownloadFilename(filename: string): string {
+  // eslint-disable-next-line no-control-regex
+  const cleaned = filename.replace(/[/\\?%*:|"<>\x00-\x1f]/g, '_').trim();
+  return cleaned || TRANSCRIPT_FILENAME;
+}
+
 function copyWithTextareaFallback(text: string): boolean {
   if (typeof document === 'undefined' || !document.body) {
     return false;
@@ -19,13 +27,17 @@ function copyWithTextareaFallback(text: string): boolean {
   document.body.appendChild(textarea);
   try {
     textarea.select();
+    textarea.setSelectionRange?.(0, text.length);
     return document.execCommand('copy');
   } catch {
     return false;
   } finally {
     textarea.remove();
-    if (previousFocus instanceof HTMLElement || previousFocus instanceof SVGElement) {
-      previousFocus.focus();
+    if (
+      (previousFocus instanceof HTMLElement || previousFocus instanceof SVGElement) &&
+      previousFocus.isConnected
+    ) {
+      previousFocus.focus({ preventScroll: true });
     }
   }
 }
@@ -60,7 +72,8 @@ export function downloadTextFile(filename: string, content: string): boolean {
     objectUrl = URL.createObjectURL(blob);
     link = document.createElement('a');
     link.href = objectUrl;
-    link.download = filename;
+    link.download = sanitizeDownloadFilename(filename);
+    link.rel = 'noopener';
     link.className = 'sr-only';
     document.body.appendChild(link);
     link.click();
@@ -73,7 +86,7 @@ export function downloadTextFile(filename: string, content: string): boolean {
       const urlToRevoke = objectUrl;
       setTimeout(() => {
         URL.revokeObjectURL(urlToRevoke);
-      }, 0);
+      }, REVOKE_OBJECT_URL_DELAY_MS);
     }
   }
 }

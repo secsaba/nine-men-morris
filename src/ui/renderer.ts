@@ -953,7 +953,7 @@ interface AppShell {
   lastView: ViewState | null;
   callbacks: RendererCallbacks;
   pendingNodeFocus: string | null;
-  readonly dispose: () => void;
+  dispose: () => void;
 }
 
 function sameNodeList(a: readonly NodeId[], b: readonly NodeId[]): boolean {
@@ -1066,7 +1066,10 @@ function createDocumentKeyDownHandler(
 ): (event: KeyboardEvent) => void {
   return (event: KeyboardEvent): void => {
     if (!root.isConnected) {
-      shell.dispose();
+      unmountApp(root);
+      return;
+    }
+    if (event.defaultPrevented) {
       return;
     }
     const view = shell.lastView;
@@ -1113,11 +1116,6 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   const topBar = createTopBar(() => shell.callbacks);
   const evalBar = createEvalBar();
 
-  const dispose = (): void => {
-    document.removeEventListener('keydown', onDocumentKeyDown);
-    disposeHistoryPanel(historyPanel);
-  };
-
   const shell: AppShell = {
     topBar,
     statusDot: document.createElement('span'),
@@ -1130,7 +1128,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     lastView: null,
     callbacks,
     pendingNodeFocus: null,
-    dispose,
+    dispose: () => undefined,
   };
 
   // Persistent aria-live status banner
@@ -1161,14 +1159,22 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   );
 
   root.append(topBar.element, banner, evalBar.element, shell.arena, historyPanel.element, legend);
-  root.addEventListener('focusin', (event) => {
+
+  const onRootFocusIn = (event: FocusEvent): void => {
     if (isOutsideArenaElement(event.target, shell.arena)) {
       shell.pendingNodeFocus = null;
     }
-  });
+  };
+  root.addEventListener('focusin', onRootFocusIn);
 
   const onDocumentKeyDown = createDocumentKeyDownHandler(root, shell);
   document.addEventListener('keydown', onDocumentKeyDown);
+
+  shell.dispose = (): void => {
+    document.removeEventListener('keydown', onDocumentKeyDown);
+    root.removeEventListener('focusin', onRootFocusIn);
+    disposeHistoryPanel(historyPanel);
+  };
 
   SHELL_CACHE.set(root, shell);
   return shell;
