@@ -43,7 +43,7 @@ See [`SPEC.md`](../SPEC.md) (_Core User Experience & Functional Requirements →
      - Otherwise append a blank line followed by 1-based numbered turn pairs:
        - Complete pair: `${turn}. ${first.notation} | ${second.notation}`
        - Incomplete final turn: `${turn}. ${first.notation}`
-       - Using ` | ` as the column separator avoids ambiguity with the space inside capture notation (e.g. `1. d7 ×g4 | d1`).
+       - Using `|` as the column separator avoids ambiguity with the space inside capture notation (e.g. `1. d7 ×g4 | d1`).
 
 2. **Controller Timeline & Replay Lifecycle (`src/ui/controller.ts`, `src/main.ts`)**
    - Maintain an immutable `timeline: readonly GameState[]` initialized to `[this.game]` with the invariant `timeline.length === history.length + 1`:
@@ -121,7 +121,7 @@ See [`SPEC.md`](../SPEC.md) (_Core User Experience & Functional Requirements →
 
 ## Success Criteria
 
-1. In `tests/notation.test.ts`: `formatTranscript` returns the 3-line header for empty history, formats complete and incomplete turn pairs separated by ` | ` (including captures with embedded spaces like `d7 ×g4`), respects `startingPlayer` order, and maps every `GameResult` variant cleanly while remaining 100% pure and DOM-free.
+1. In `tests/notation.test.ts`: `formatTranscript` returns the 3-line header for empty history, formats complete and incomplete turn pairs separated by `|` (including captures with embedded spaces like `d7 ×g4`), respects `startingPlayer` order, and maps every `GameResult` variant cleanly while remaining 100% pure and DOM-free.
 2. In `tests/transcript.test.ts`: `copyTextToClipboard` succeeds via `navigator.clipboard.writeText`, falls back cleanly to a `.sr-only` `<textarea>` + `document.execCommand('copy')` when Clipboard API is missing or rejects, and returns `false` without throwing when both fail; `downloadTextFile` creates/clicks/cleans up a Blob download link and returns `false` safely when `URL.createObjectURL` is unavailable.
 3. In `tests/controller.test.ts`:
    - `timeline.length === history.length + 1` across placements, moves, flies, mill captures (updating the final timeline entry on capture), Undo, and New Game.

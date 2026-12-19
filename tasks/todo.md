@@ -11,14 +11,14 @@ Plan: `tasks/plan.md`
 3. Add unit tests in `tests/notation.test.ts` and `tests/transcript.test.ts`.
 
 **Acceptance criteria:**
-- [ ] `formatTranscript` returns the 3-line header for empty history, formats complete and incomplete turn pairs separated by ` | ` (including captures with spaces like `d7 ×g4`), respects `startingPlayer`, and maps every `GameResult` variant cleanly
-- [ ] `src/engine/notation.ts` remains 100% pure, immutable, DOM-free, and ≥ 90% line/branch covered
-- [ ] `copyTextToClipboard` works via Clipboard API, falls back to `.sr-only` `<textarea>` + `execCommand('copy')` (zero inline `style=` attributes) when Clipboard API is missing or rejects, and returns `false` without throwing when both fail
-- [ ] `downloadTextFile` creates/clicks/cleans up a Blob download link, revokes the object URL asynchronously, and returns `false` without throwing when `URL.createObjectURL` is unavailable
+- [x] `formatTranscript` returns the 3-line header for empty history, formats complete and incomplete turn pairs separated by ` | ` (including captures with spaces like `d7 ×g4`), respects `startingPlayer`, and maps every `GameResult` variant cleanly
+- [x] `src/engine/notation.ts` remains 100% pure, immutable, DOM-free, and ≥ 90% line/branch covered
+- [x] `copyTextToClipboard` works via Clipboard API, falls back to `.sr-only` `<textarea>` + `execCommand('copy')` (zero inline `style=` attributes) when Clipboard API is missing or rejects, and returns `false` without throwing when both fail
+- [x] `downloadTextFile` creates/clicks/cleans up a Blob download link, revokes the object URL asynchronously, and returns `false` without throwing when `URL.createObjectURL` is unavailable
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/notation.test.ts tests/transcript.test.ts`
-- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [x] Tests pass: `npx vitest run tests/notation.test.ts tests/transcript.test.ts`
+- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** None
 

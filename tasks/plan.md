@@ -38,7 +38,7 @@ src/engine/notation.ts (TranscriptOptions, formatTranscript)
 
 ### Phase 1: Pure Transcript Formatter, Export Helpers & Controller Replay State
 
-- [ ] Task 1: Add pure `formatTranscript` (`src/engine/notation.ts`) and browser clipboard/download helpers (`src/ui/transcript.ts`) with unit tests (`tests/notation.test.ts`, `tests/transcript.test.ts`)
+- [x] Task 1: Add pure `formatTranscript` (`src/engine/notation.ts`) and browser clipboard/download helpers (`src/ui/transcript.ts`) with unit tests (`tests/notation.test.ts`, `tests/transcript.test.ts`)
 - [ ] Task 2: Add immutable `timeline`, `replayPly` cursor, replay methods (`selectReplayPly`, `stepReplay`, `exitReplay`, `getTranscript`), and `ViewState` extensions in `src/ui/controller.ts` (plus type stubs in `src/ui/renderer.ts` / `tests/renderer.test.ts`) with controller unit tests (`tests/controller.test.ts`)
 
 ### Checkpoint: Phase 1
