@@ -5,7 +5,7 @@ import {
   type HintResult,
   type PositionEvaluation,
 } from '../engine/ai';
-import { formatMoveNotation } from '../engine/notation';
+import { formatMoveNotation, formatTranscript } from '../engine/notation';
 import {
   applyMove,
   createInitialState,
@@ -50,6 +50,7 @@ function getOutcomeSound(result: NonNullable<GameResult>): SoundEffect {
 interface UndoSnapshot {
   readonly game: GameState;
   readonly history: readonly HistoryEntry[];
+  readonly timeline: readonly GameState[];
 }
 
 export interface ControllerOptions {
@@ -78,6 +79,8 @@ export class GameController {
   private activeHint: HintResult | null = null;
   private evaluation: PositionEvaluation;
   private history: readonly HistoryEntry[] = [];
+  private timeline: readonly GameState[];
+  private replayPly: number | null = null;
   private undoStack: UndoSnapshot[] = [];
   private pendingTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly aiDelayMs: number;
@@ -88,6 +91,7 @@ export class GameController {
     this.firstPlayer =
       options.initialFirstPlayer ?? options.initialState?.startingPlayer ?? 'human';
     this.game = options.initialState ?? createInitialState(this.firstPlayer);
+    this.timeline = [this.game];
     this.evaluation = evaluatePosition(this.game);
     this.difficulty = options.initialDifficulty ?? 'medium';
     this.theme = options.initialTheme ?? DEFAULT_THEME;
@@ -105,6 +109,10 @@ export class GameController {
 
   public getViewState(): ViewState {
     const isHumanTurn = this.isHumanTurn();
+    const isReplaying = this.replayPly !== null;
+    const displayedGame =
+      this.replayPly !== null ? (this.timeline[this.replayPly] ?? this.game) : this.game;
+    const displayedEvaluation = isReplaying ? evaluatePosition(displayedGame) : this.evaluation;
 
     const legalDestinations =
       isHumanTurn &&
@@ -118,7 +126,7 @@ export class GameController {
       isHumanTurn && this.game.pendingCapture ? getCapturableNodes(this.game) : [];
 
     return {
-      game: this.game,
+      game: displayedGame,
       difficulty: this.difficulty,
       firstPlayer: this.firstPlayer,
       theme: this.theme,
@@ -130,9 +138,12 @@ export class GameController {
       isMachineThinking: this.isMachineThinking,
       canUndo: this.undoStack.length > 0,
       history: this.history,
+      replayPly: this.replayPly,
+      isReplaying,
+      liveResult: this.game.result,
       activeHint: this.activeHint,
       canRequestHint: isHumanTurn,
-      evaluation: this.evaluation,
+      evaluation: displayedEvaluation,
     };
   }
 
@@ -237,6 +248,48 @@ export class GameController {
     return hint;
   }
 
+  public selectReplayPly(ply: number): void {
+    const total = this.history.length;
+    if (total === 0) {
+      return;
+    }
+    const clamped = Math.max(0, Math.min(total, Math.trunc(ply)));
+    if (clamped >= total) {
+      this.exitReplay();
+      return;
+    }
+    if (this.replayPly === clamped) {
+      return;
+    }
+    this.replayPly = clamped;
+    this.selectedNode = null;
+    this.activeHint = null;
+    this.emit();
+  }
+
+  public stepReplay(delta: number): void {
+    if (this.history.length === 0) {
+      return;
+    }
+    const current = this.replayPly ?? this.history.length;
+    this.selectReplayPly(current + delta);
+  }
+
+  public exitReplay(): void {
+    if (this.replayPly === null) {
+      return;
+    }
+    this.replayPly = null;
+    this.emit();
+  }
+
+  public getTranscript(): string {
+    return formatTranscript(this.history, {
+      startingPlayer: this.game.startingPlayer,
+      result: this.game.result,
+    });
+  }
+
   public undo(): void {
     const snapshot = this.undoStack.pop();
     if (!snapshot) {
@@ -244,11 +297,13 @@ export class GameController {
     }
     this.clearTimer();
     this.isMachineThinking = false;
+    this.replayPly = null;
     this.selectedNode = null;
     this.activeHint = null;
     this.game = snapshot.game;
     this.evaluation = evaluatePosition(this.game);
     this.history = snapshot.history;
+    this.timeline = snapshot.timeline;
     this.emit();
   }
 
@@ -258,6 +313,8 @@ export class GameController {
       this.soundPlayer.unlock();
     }
     this.game = createInitialState(this.firstPlayer);
+    this.timeline = [this.game];
+    this.replayPly = null;
     this.selectedNode = null;
     this.activeHint = null;
     this.evaluation = evaluatePosition(this.game);
@@ -322,6 +379,7 @@ export class GameController {
     this.undoStack.push({
       game: this.game,
       history: this.history,
+      timeline: this.timeline,
     });
   }
 
@@ -346,6 +404,7 @@ export class GameController {
           notation: formatMoveNotation(last),
         };
         this.history = [...this.history.slice(0, -1), updated];
+        this.timeline = [...this.timeline.slice(0, -1), nextGame];
         return nextGame;
       }
     }
@@ -360,6 +419,7 @@ export class GameController {
       notation: formatMoveNotation(last),
     };
     this.history = [...this.history, entry];
+    this.timeline = [...this.timeline, nextGame];
     return nextGame;
   }
 
@@ -389,6 +449,7 @@ export class GameController {
 
   private isHumanTurn(): boolean {
     return (
+      this.replayPly === null &&
       this.game.phase !== 'gameOver' &&
       !this.isMachineThinking &&
       this.game.currentPlayer === 'human'

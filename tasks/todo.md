@@ -46,14 +46,14 @@ Plan: `tasks/plan.md`
 3. Add comprehensive unit tests in `tests/controller.test.ts`.
 
 **Acceptance criteria:**
-- [ ] `timeline.length === history.length + 1` holds across placements, moves, flies, mill captures (updating the final timeline entry on capture), Undo, and New Game
-- [ ] `selectReplayPly`, `stepReplay`, and `exitReplay` clamp bounds, treat `ply >= history.length` as live mode, clear `selectedNode` and `activeHint`, emit zero sound effects, and compute `evaluation` for the inspected `GameState`
-- [ ] `selectNode()` and `requestHint()` are no-ops during replay (`canRequestHint === false`); `undo()` exits replay before rewinding live state; `newGame()` exits replay and resets the timeline; background Machine moves complete cleanly without exiting replay
-- [ ] `getTranscript()` always exports the full live game, even while inspecting an earlier ply
+- [x] `timeline.length === history.length + 1` holds across placements, moves, flies, mill captures (updating the final timeline entry on capture), Undo, and New Game
+- [x] `selectReplayPly`, `stepReplay`, and `exitReplay` clamp bounds, treat `ply >= history.length` as live mode, clear `selectedNode` and `activeHint`, emit zero sound effects, and compute `evaluation` for the inspected `GameState`
+- [x] `selectNode()` and `requestHint()` are no-ops during replay (`canRequestHint === false`); `undo()` exits replay before rewinding live state; `newGame()` exits replay and resets the timeline; background Machine moves complete cleanly without exiting replay
+- [x] `getTranscript()` always exports the full live game, even while inspecting an earlier ply
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/controller.test.ts tests/renderer.test.ts`
-- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [x] Tests pass: `npx vitest run tests/controller.test.ts tests/renderer.test.ts`
+- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
 
 **Dependencies:** Task 1
 
@@ -69,9 +69,9 @@ Plan: `tasks/plan.md`
 
 ## Checkpoint: Phase 1 (After Tasks 1–2)
 
-- [ ] `npm test`, `npm run typecheck`, and `npm run lint` pass
-- [ ] `src/engine/` remains 100% pure/DOM-free with ≥ 90% line/branch coverage
-- [ ] Transcript formatting, clipboard/download guards, timeline invariants, and controller replay lifecycle are verified
+- [x] `npm test`, `npm run typecheck`, and `npm run lint` pass
+- [x] `src/engine/` remains 100% pure/DOM-free with ≥ 90% line/branch coverage
+- [x] Transcript formatting, clipboard/download guards, timeline invariants, and controller replay lifecycle are verified
 
 ---
 

@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { evaluatePosition } from '../src/engine/ai';
+import { formatTranscript } from '../src/engine/notation';
 import { createInitialState } from '../src/engine/rules';
 import type { Cell, GameState, Player } from '../src/engine/types';
 import { GameController } from '../src/ui/controller';
@@ -1367,6 +1369,300 @@ describe('GameController interactions', () => {
 
     controller.newGame();
     expect(views.at(-1)!.showCoordinates).toBe(false);
+
+    controller.destroy();
+  });
+});
+
+describe('GameController interactive move history replay', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('tracks timeline across placement, mill capture, undo, and new game', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const initial: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        8: 'machine',
+        10: 'machine',
+      }),
+      phase: 'placing',
+      currentPlayer: 'human',
+      unplaced: { human: 7, machine: 7 },
+    };
+
+    const controller = new GameController({
+      initialState: initial,
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    // Empty history: replay controls are no-ops
+    const initialCount = views.length;
+    controller.selectReplayPly(0);
+    controller.stepReplay(-1);
+    controller.exitReplay();
+    expect(views.length).toBe(initialCount);
+    expect(views.at(-1)!.isReplaying).toBe(false);
+    expect(views.at(-1)!.replayPly).toBeNull();
+
+    // Human places at node 2, forming mill [0, 1, 2]
+    controller.selectNode(2);
+    expect(views.at(-1)!.game.pendingCapture).toBe(true);
+    expect(views.at(-1)!.history).toHaveLength(1);
+
+    // Human captures machine piece at node 8 — updates ply 1 timeline snapshot
+    controller.selectNode(8);
+    expect(views.at(-1)!.history).toHaveLength(1);
+    expect(views.at(-1)!.history[0]?.captured).toBe(8);
+    expect(views.at(-1)!.game.board[8]).toBeNull();
+
+    // Machine replies (ply 2)
+    vi.advanceTimersByTime(150);
+    const liveView = views.at(-1)!;
+    expect(liveView.history).toHaveLength(2);
+    expect(liveView.isReplaying).toBe(false);
+
+    // Scrubbing to ply 1 shows the resolved post-capture state (node 8 empty, no machine reply)
+    controller.selectReplayPly(1);
+    const ply1View = views.at(-1)!;
+    expect(ply1View.isReplaying).toBe(true);
+    expect(ply1View.replayPly).toBe(1);
+    expect(ply1View.game.board[2]).toBe('human');
+    expect(ply1View.game.board[8]).toBeNull();
+    expect(ply1View.game.pendingCapture).toBe(false);
+    expect(ply1View.game.captured.human).toBe(1);
+    expect(ply1View.game.lastMove?.captured).toBe(8);
+    expect(ply1View.evaluation).toEqual(evaluatePosition(ply1View.game));
+
+    // Scrubbing to ply 0 shows initial state before ply 1
+    controller.selectReplayPly(0);
+    expect(views.at(-1)!.game).toBe(initial);
+    expect(views.at(-1)!.evaluation).toEqual(evaluatePosition(initial));
+
+    // Undo exits replay and restores pre-mill snapshot + clean timeline
+    controller.undo();
+    const afterUndo = views.at(-1)!;
+    expect(afterUndo.isReplaying).toBe(false);
+    expect(afterUndo.replayPly).toBeNull();
+    expect(afterUndo.history).toHaveLength(0);
+    expect(afterUndo.game).toBe(initial);
+
+    // New game resets replay and timeline
+    controller.selectNode(2);
+    controller.selectNode(8);
+    controller.selectReplayPly(0);
+    controller.newGame();
+    expect(views.at(-1)!.isReplaying).toBe(false);
+    expect(views.at(-1)!.replayPly).toBeNull();
+    expect(views.at(-1)!.history).toHaveLength(0);
+
+    controller.destroy();
+  });
+
+  it('tracks timeline across sliding and flying moves', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const initial: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        4: 'human',
+        8: 'machine',
+        10: 'machine',
+        12: 'machine',
+        14: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    const controller = new GameController({
+      initialState: initial,
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    // Human flies from 0 to 23
+    controller.selectNode(0);
+    controller.selectNode(23);
+    vi.advanceTimersByTime(150);
+    expect(views.at(-1)!.history).toHaveLength(2);
+
+    controller.selectReplayPly(1);
+    expect(views.at(-1)!.game.board[0]).toBeNull();
+    expect(views.at(-1)!.game.board[23]).toBe('human');
+    expect(views.at(-1)!.game.lastMove?.action).toBe('fly');
+
+    controller.selectReplayPly(0);
+    expect(views.at(-1)!.game.board[0]).toBe('human');
+    expect(views.at(-1)!.game.board[23]).toBeNull();
+
+    controller.destroy();
+  });
+
+  it('clamps bounds, steps cleanly, clears selection/hint, and emits zero sound effects', () => {
+    vi.useFakeTimers();
+    const spy = createSpySoundPlayer();
+    const views: ViewState[] = [];
+    const initial: GameState = {
+      ...createInitialState(),
+      board: makeBoard({
+        0: 'human',
+        1: 'human',
+        4: 'human',
+        6: 'human',
+        8: 'machine',
+        10: 'machine',
+        12: 'machine',
+        14: 'machine',
+      }),
+      phase: 'moving',
+      currentPlayer: 'human',
+      unplaced: { human: 0, machine: 0 },
+    };
+
+    const controller = new GameController({
+      initialState: initial,
+      soundPlayer: spy.player,
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    controller.selectNode(0);
+    controller.selectNode(7);
+    vi.advanceTimersByTime(150);
+    expect(views.at(-1)!.history).toHaveLength(2);
+
+    // Select piece and request hint before entering replay
+    controller.selectNode(7);
+    controller.requestHint();
+    expect(views.at(-1)!.activeHint).not.toBeNull();
+    spy.played.length = 0;
+
+    // Step back from live enters ply 1, clearing selection & hint silently
+    controller.stepReplay(-1);
+    expect(views.at(-1)!.isReplaying).toBe(true);
+    expect(views.at(-1)!.replayPly).toBe(1);
+    expect(views.at(-1)!.selectedNode).toBeNull();
+    expect(views.at(-1)!.activeHint).toBeNull();
+    expect(views.at(-1)!.canRequestHint).toBe(false);
+    expect(spy.played).toEqual([]);
+
+    // Clamp below 0 -> 0
+    controller.selectReplayPly(-5);
+    expect(views.at(-1)!.replayPly).toBe(0);
+
+    // Stepping backward at 0 stays at 0
+    controller.stepReplay(-1);
+    expect(views.at(-1)!.replayPly).toBe(0);
+
+    // Step forward to 1
+    controller.stepReplay(1);
+    expect(views.at(-1)!.replayPly).toBe(1);
+
+    // Step forward or select >= history.length exits replay back to live
+    controller.stepReplay(1);
+    expect(views.at(-1)!.isReplaying).toBe(false);
+    expect(views.at(-1)!.replayPly).toBeNull();
+
+    controller.selectReplayPly(0);
+    controller.selectReplayPly(99);
+    expect(views.at(-1)!.isReplaying).toBe(false);
+    expect(views.at(-1)!.replayPly).toBeNull();
+
+    // exitReplay when already live is a no-op
+    const countBeforeExit = views.length;
+    controller.exitReplay();
+    expect(views.length).toBe(countBeforeExit);
+    expect(spy.played).toEqual([]);
+
+    controller.destroy();
+  });
+
+  it('ignores board clicks/hints during replay, preserves replay across settings, and exports full live transcript', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    controller.selectNode(0);
+    vi.advanceTimersByTime(150);
+    const liveView = views.at(-1)!;
+    expect(liveView.history).toHaveLength(2);
+
+    controller.selectReplayPly(1);
+    expect(views.at(-1)!.isReplaying).toBe(true);
+
+    const countDuringReplay = views.length;
+    controller.selectNode(3);
+    expect(controller.requestHint()).toBeNull();
+    expect(views.length).toBe(countDuringReplay);
+
+    // Settings changes preserve replayPly
+    controller.setDifficulty('hard');
+    controller.setFirstPlayer('machine');
+    controller.setTheme('dark');
+    controller.toggleMute();
+    controller.toggleCoordinates();
+    expect(views.at(-1)!.replayPly).toBe(1);
+    expect(views.at(-1)!.isReplaying).toBe(true);
+
+    // getTranscript always reflects full live game, even while replaying ply 1
+    expect(controller.getTranscript()).toBe(
+      formatTranscript(liveView.history, {
+        startingPlayer: liveView.game.startingPlayer,
+        result: liveView.game.result,
+      }),
+    );
+    expect(views.at(-1)!.liveResult).toBe(liveView.game.result);
+
+    controller.destroy();
+  });
+
+  it('lets scheduled Machine turns finish cleanly in the background without exiting replay', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const controller = new GameController({
+      onRender: (view) => views.push(view),
+      aiDelayMs: 100,
+    });
+
+    // Human plays ply 1, Machine starts thinking
+    controller.selectNode(0);
+    expect(views.at(-1)!.isMachineThinking).toBe(true);
+    expect(views.at(-1)!.history).toHaveLength(1);
+
+    // Enter replay at ply 0 while Machine is thinking
+    controller.selectReplayPly(0);
+    expect(views.at(-1)!.replayPly).toBe(0);
+    expect(views.at(-1)!.game.board[0]).toBeNull();
+
+    // Machine finishes ply 2 in the background
+    vi.advanceTimersByTime(150);
+    const stillReplaying = views.at(-1)!;
+    expect(stillReplaying.isMachineThinking).toBe(false);
+    expect(stillReplaying.isReplaying).toBe(true);
+    expect(stillReplaying.replayPly).toBe(0);
+    expect(stillReplaying.history).toHaveLength(2);
+    expect(stillReplaying.game.board[0]).toBeNull();
+
+    // Exiting replay reveals the updated live state with Machine's move
+    controller.exitReplay();
+    const afterExit = views.at(-1)!;
+    expect(afterExit.isReplaying).toBe(false);
+    expect(afterExit.replayPly).toBeNull();
+    expect(afterExit.game.board[0]).toBe('human');
+    expect(afterExit.game.lastMove?.player).toBe('machine');
+    expect(afterExit.game.unplaced.machine).toBe(8);
 
     controller.destroy();
   });

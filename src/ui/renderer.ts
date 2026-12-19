@@ -14,6 +14,7 @@ import { canPlayerFly, countPiecesOnBoard, getMillsAtNode } from '../engine/rule
 import type {
   Cell,
   Difficulty,
+  GameResult,
   GameState,
   HistoryEntry,
   LastMove,
@@ -38,6 +39,9 @@ export interface ViewState {
   readonly isMachineThinking: boolean;
   readonly canUndo: boolean;
   readonly history: readonly HistoryEntry[];
+  readonly replayPly: number | null;
+  readonly isReplaying: boolean;
+  readonly liveResult: GameResult;
   readonly activeHint: HintResult | null;
   readonly canRequestHint: boolean;
   readonly evaluation: PositionEvaluation;

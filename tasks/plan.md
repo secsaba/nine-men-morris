@@ -39,13 +39,13 @@ src/engine/notation.ts (TranscriptOptions, formatTranscript)
 ### Phase 1: Pure Transcript Formatter, Export Helpers & Controller Replay State
 
 - [x] Task 1: Add pure `formatTranscript` (`src/engine/notation.ts`) and browser clipboard/download helpers (`src/ui/transcript.ts`) with unit tests (`tests/notation.test.ts`, `tests/transcript.test.ts`)
-- [ ] Task 2: Add immutable `timeline`, `replayPly` cursor, replay methods (`selectReplayPly`, `stepReplay`, `exitReplay`, `getTranscript`), and `ViewState` extensions in `src/ui/controller.ts` (plus type stubs in `src/ui/renderer.ts` / `tests/renderer.test.ts`) with controller unit tests (`tests/controller.test.ts`)
+- [x] Task 2: Add immutable `timeline`, `replayPly` cursor, replay methods (`selectReplayPly`, `stepReplay`, `exitReplay`, `getTranscript`), and `ViewState` extensions in `src/ui/controller.ts` (plus type stubs in `src/ui/renderer.ts` / `tests/renderer.test.ts`) with controller unit tests (`tests/controller.test.ts`)
 
 ### Checkpoint: Phase 1
 
-- [ ] `npm test`, `npm run typecheck`, and `npm run lint` pass
-- [ ] `src/engine/` remains 100% pure/DOM-free with ≥ 90% line/branch coverage
-- [ ] Transcript formatting, clipboard/download guards, timeline invariants, and controller replay lifecycle are verified
+- [x] `npm test`, `npm run typecheck`, and `npm run lint` pass
+- [x] `src/engine/` remains 100% pure/DOM-free with ≥ 90% line/branch coverage
+- [x] Transcript formatting, clipboard/download guards, timeline invariants, and controller replay lifecycle are verified
 
 ### Phase 2: Interactive History Panel, Replay Rendering, Keyboard Scrubbing & Styling
 

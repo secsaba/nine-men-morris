@@ -14,6 +14,8 @@ import { renderApp, type RendererCallbacks, type ViewState } from '../src/ui/ren
 function makeView(overrides: Partial<ViewState> = {}): ViewState {
   const game = overrides.game ?? createInitialState();
   const isMachineThinking = overrides.isMachineThinking ?? false;
+  const replayPly = overrides.replayPly ?? null;
+  const isReplaying = overrides.isReplaying ?? replayPly !== null;
   return {
     game,
     difficulty: 'medium',
@@ -27,9 +29,15 @@ function makeView(overrides: Partial<ViewState> = {}): ViewState {
     isMachineThinking,
     canUndo: false,
     history: [],
+    replayPly,
+    isReplaying,
+    liveResult: overrides.liveResult ?? game.result,
     activeHint: null,
     canRequestHint:
-      game.phase !== 'gameOver' && !isMachineThinking && game.currentPlayer === 'human',
+      !isReplaying &&
+      game.phase !== 'gameOver' &&
+      !isMachineThinking &&
+      game.currentPlayer === 'human',
     evaluation: evaluatePosition(game),
     ...overrides,
   };
