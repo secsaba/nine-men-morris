@@ -31,6 +31,7 @@ export interface HistoryPanelRefs {
   lastState: HistoryPanelState | null;
   moveButtons: Map<number, HTMLButtonElement>;
   listEl: HTMLOListElement | null;
+  activePly: number;
   pendingKeyboardFocus: boolean;
   copyTimer: ReturnType<typeof setTimeout> | null;
   copyToken: number;
@@ -72,6 +73,11 @@ function clearCopyFeedback(refs: HistoryPanelRefs): void {
   refs.copyStatus.textContent = '';
 }
 
+export function disposeHistoryPanel(refs: HistoryPanelRefs): void {
+  refs.copyToken += 1;
+  clearCopyFeedback(refs);
+}
+
 function triggerCopy(refs: HistoryPanelRefs, getCallbacks: () => HistoryPanelCallbacks): void {
   const token = refs.copyToken + 1;
   refs.copyToken = token;
@@ -87,7 +93,7 @@ function triggerCopy(refs: HistoryPanelRefs, getCallbacks: () => HistoryPanelCal
       () => false,
     )
     .then((ok) => {
-      if (refs.copyToken !== token) {
+      if (refs.copyToken !== token || !refs.element.isConnected) {
         return;
       }
       refs.copyButton.textContent = ok ? 'Copied' : 'Copy failed';
@@ -95,7 +101,7 @@ function triggerCopy(refs: HistoryPanelRefs, getCallbacks: () => HistoryPanelCal
         ? 'Transcript copied to clipboard'
         : 'Failed to copy transcript';
       refs.copyTimer = setTimeout(() => {
-        if (refs.copyToken === token) {
+        if (refs.copyToken === token && refs.element.isConnected) {
           clearCopyFeedback(refs);
         }
       }, COPY_FEEDBACK_MS);
@@ -165,6 +171,7 @@ function rebuildHistoryBody(
   refs.body.replaceChildren();
   refs.moveButtons = new Map<number, HTMLButtonElement>();
   refs.listEl = null;
+  refs.activePly = 0;
 
   const plyCount = history.length;
   if (plyCount === 0) {
@@ -234,23 +241,38 @@ function rebuildHistoryBody(
   refs.body.append(colHeaders, list);
 }
 
+function scrollButtonIntoList(list: HTMLOListElement, button: HTMLButtonElement): void {
+  const itemTop = button.offsetTop;
+  const itemBottom = itemTop + button.offsetHeight;
+  const viewTop = list.scrollTop;
+  const viewBottom = viewTop + list.clientHeight;
+  if (itemTop < viewTop) {
+    list.scrollTop = itemTop;
+  } else if (itemBottom > viewBottom) {
+    list.scrollTop = itemBottom - list.clientHeight;
+  }
+}
+
 function syncActiveSelection(refs: HistoryPanelRefs, state: HistoryPanelState): void {
   const total = state.history.length;
-  const activePly = total === 0 ? 0 : (state.replayPly ?? total);
+  const nextActivePly = total === 0 ? 0 : (state.replayPly ?? total);
 
-  for (const [ply, button] of refs.moveButtons) {
-    const isActive = ply === activePly;
-    if (isActive) {
-      button.setAttribute('aria-current', 'step');
-      button.classList.add('history-move-btn--active');
-      button.classList.toggle('history-move-btn--replaying', state.isReplaying);
-    } else {
-      button.removeAttribute('aria-current');
-      button.classList.remove('history-move-btn--active', 'history-move-btn--replaying');
+  if (refs.activePly !== nextActivePly) {
+    const prevButton = refs.moveButtons.get(refs.activePly);
+    if (prevButton) {
+      prevButton.removeAttribute('aria-current');
+      prevButton.classList.remove('history-move-btn--active', 'history-move-btn--replaying');
     }
+    refs.activePly = nextActivePly;
   }
 
-  const activeButton = activePly >= 1 ? (refs.moveButtons.get(activePly) ?? null) : null;
+  const activeButton = nextActivePly >= 1 ? (refs.moveButtons.get(nextActivePly) ?? null) : null;
+  if (activeButton) {
+    activeButton.setAttribute('aria-current', 'step');
+    activeButton.classList.add('history-move-btn--active');
+    activeButton.classList.toggle('history-move-btn--replaying', state.isReplaying);
+  }
+
   if (refs.pendingKeyboardFocus) {
     refs.pendingKeyboardFocus = false;
     if (activeButton) {
@@ -260,12 +282,15 @@ function syncActiveSelection(refs: HistoryPanelRefs, state: HistoryPanelState): 
     }
   }
 
-  if (activeButton && typeof activeButton.scrollIntoView === 'function') {
-    activeButton.scrollIntoView({ block: 'nearest' });
-  } else if (refs.listEl && state.replayPly === 0) {
-    refs.listEl.scrollTop = 0;
-  } else if (refs.listEl && !state.isReplaying) {
+  if (!refs.listEl) {
+    return;
+  }
+  if (!state.isReplaying) {
     refs.listEl.scrollTop = refs.listEl.scrollHeight;
+  } else if (state.replayPly === 0) {
+    refs.listEl.scrollTop = 0;
+  } else if (activeButton) {
+    scrollButtonIntoList(refs.listEl, activeButton);
   }
 }
 
@@ -353,6 +378,7 @@ export function createHistoryPanel(getCallbacks: () => HistoryPanelCallbacks): H
     lastState: null,
     moveButtons: new Map<number, HTMLButtonElement>(),
     listEl: null,
+    activePly: 0,
     pendingKeyboardFocus: false,
     copyTimer: null,
     copyToken: 0,
@@ -378,6 +404,9 @@ export function updateHistoryPanel(refs: HistoryPanelRefs, state: HistoryPanelSt
   refs.liveButton.classList.toggle('history-btn--live-active', state.isReplaying);
   refs.copyButton.disabled = total === 0;
   refs.exportButton.disabled = total === 0;
+  if (total === 0) {
+    disposeHistoryPanel(refs);
+  }
 
   const historyChanged =
     refs.lastHistory !== state.history || refs.lastStartingPlayer !== state.startingPlayer;

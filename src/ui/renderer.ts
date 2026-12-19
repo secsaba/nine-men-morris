@@ -23,7 +23,12 @@ import type {
   Point,
 } from '../engine/types';
 import { createTopBar, updateTopBar, type TopBarRefs } from './controls';
-import { createHistoryPanel, updateHistoryPanel, type HistoryPanelRefs } from './historyPanel';
+import {
+  createHistoryPanel,
+  disposeHistoryPanel,
+  updateHistoryPanel,
+  type HistoryPanelRefs,
+} from './historyPanel';
 import type { ThemeId } from './theme';
 
 export interface ViewState {
@@ -240,7 +245,7 @@ function createTraySection(
 function renderPlayerPanel(view: ViewState, player: Player): HTMLElement {
   const { game } = view;
   const isHuman = player === 'human';
-  const isActive = game.phase !== 'gameOver' && game.currentPlayer === player;
+  const isActive = !view.isReplaying && game.phase !== 'gameOver' && game.currentPlayer === player;
   const onBoard = countPiecesOnBoard(game.board, player);
   const remainingToPlace = game.unplaced[player];
   const takenCount = game.captured[player];
@@ -948,6 +953,7 @@ interface AppShell {
   lastView: ViewState | null;
   callbacks: RendererCallbacks;
   pendingNodeFocus: string | null;
+  readonly dispose: () => void;
 }
 
 function sameNodeList(a: readonly NodeId[], b: readonly NodeId[]): boolean {
@@ -1045,7 +1051,17 @@ function isFormControlTarget(target: EventTarget | null): boolean {
     return false;
   }
   const tag = target.tagName;
-  return tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA';
+  if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') {
+    return true;
+  }
+  if (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.closest('[contenteditable=""], [contenteditable="true"]') !== null)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
@@ -1054,6 +1070,11 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   const historyPanel = createHistoryPanel(() => shell.callbacks);
   const topBar = createTopBar(() => shell.callbacks);
   const evalBar = createEvalBar();
+
+  const dispose = (): void => {
+    document.removeEventListener('keydown', onDocumentKeyDown);
+    disposeHistoryPanel(historyPanel);
+  };
 
   const shell: AppShell = {
     topBar,
@@ -1067,6 +1088,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     lastView: null,
     callbacks,
     pendingNodeFocus: null,
+    dispose,
   };
 
   // Persistent aria-live status banner
@@ -1092,7 +1114,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     createLegendItem('legend-swatch--legal', 'Possible moves'),
     createLegendItem('legend-swatch--hint', 'Suggested move'),
     createLegendItem('legend-swatch--mill', 'Formed mill'),
-    createLegendItem('legend-swatch--machine', "Machine's last move"),
+    createLegendItem('legend-swatch--machine', 'Last move'),
     createLegendItem('legend-swatch--capture', 'Capturable / taken'),
   );
 
@@ -1103,9 +1125,9 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     }
   });
 
-  const onDocumentKeyDown = (event: KeyboardEvent): void => {
+  function onDocumentKeyDown(event: KeyboardEvent): void {
     if (!root.isConnected) {
-      document.removeEventListener('keydown', onDocumentKeyDown);
+      dispose();
       return;
     }
     const view = shell.lastView;
@@ -1140,11 +1162,20 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
       event.preventDefault();
       shell.callbacks.onExitReplay();
     }
-  };
+  }
   document.addEventListener('keydown', onDocumentKeyDown);
 
   SHELL_CACHE.set(root, shell);
   return shell;
+}
+
+export function unmountApp(root: HTMLElement): void {
+  const shell = SHELL_CACHE.get(root);
+  if (!shell) {
+    return;
+  }
+  shell.dispose();
+  SHELL_CACHE.delete(root);
 }
 
 export function renderApp(root: HTMLElement, view: ViewState, callbacks: RendererCallbacks): void {

@@ -64,6 +64,7 @@ export interface ControllerOptions {
   readonly aiDelayMs?: number;
   readonly aiCaptureDelayMs?: number;
   readonly onRender: (view: ViewState) => void;
+  readonly onDestroy?: () => void;
 }
 
 export class GameController {
@@ -86,6 +87,7 @@ export class GameController {
   private readonly aiDelayMs: number;
   private readonly aiCaptureDelayMs: number;
   private readonly onRender: (view: ViewState) => void;
+  private readonly onDestroy?: () => void;
 
   constructor(options: ControllerOptions) {
     this.firstPlayer =
@@ -104,6 +106,7 @@ export class GameController {
     this.aiDelayMs = options.aiDelayMs ?? 300;
     this.aiCaptureDelayMs = options.aiCaptureDelayMs ?? 360;
     this.onRender = options.onRender;
+    this.onDestroy = options.onDestroy;
     this.syncTurn();
   }
 
@@ -250,7 +253,7 @@ export class GameController {
 
   public selectReplayPly(ply: number): void {
     const total = this.history.length;
-    if (total === 0) {
+    if (total === 0 || !Number.isFinite(ply)) {
       return;
     }
     const clamped = Math.max(0, Math.min(total, Math.trunc(ply)));
@@ -268,7 +271,7 @@ export class GameController {
   }
 
   public stepReplay(delta: number): void {
-    if (this.history.length === 0) {
+    if (this.history.length === 0 || !Number.isFinite(delta)) {
       return;
     }
     const current = this.replayPly ?? this.history.length;
@@ -327,6 +330,7 @@ export class GameController {
   public destroy(): void {
     this.clearTimer();
     this.soundPlayer.dispose();
+    this.onDestroy?.();
   }
 
   private applyHumanMove(move: Move): void {

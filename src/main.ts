@@ -1,7 +1,7 @@
 import './styles/main.css';
 import { GameController } from './ui/controller';
 import { resolveInitialShowCoordinates, saveShowCoordinates } from './ui/coordinates';
-import { renderApp } from './ui/renderer';
+import { renderApp, unmountApp } from './ui/renderer';
 import { createSoundPlayer, resolveInitialMuted, saveMuted } from './ui/sound';
 import { applyTheme, resolveInitialTheme, saveTheme } from './ui/theme';
 import { copyTextToClipboard, downloadTextFile, TRANSCRIPT_FILENAME } from './ui/transcript';
@@ -24,6 +24,7 @@ export function bootstrap(root: HTMLElement | null): GameController | null {
     initialMuted,
     initialShowCoordinates,
     soundPlayer,
+    onDestroy: () => unmountApp(root),
     onRender: (view) => {
       renderApp(root, view, {
         onNodeSelect: (node) => controller?.selectNode(node),

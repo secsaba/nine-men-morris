@@ -9,7 +9,7 @@ import { GameController } from '../src/ui/controller';
 import { COORDINATES_STORAGE_KEY } from '../src/ui/coordinates';
 import { SOUND_STORAGE_KEY } from '../src/ui/sound';
 import { THEME_STORAGE_KEY } from '../src/ui/theme';
-import { renderApp, type RendererCallbacks, type ViewState } from '../src/ui/renderer';
+import { renderApp, unmountApp, type RendererCallbacks, type ViewState } from '../src/ui/renderer';
 
 function makeView(overrides: Partial<ViewState> = {}): ViewState {
   const game = overrides.game ?? createInitialState();
@@ -2119,7 +2119,7 @@ describe('renderer (DOM)', () => {
       String(evaluatePosition(humanSlideGame).humanPercent),
     );
 
-    // Replay at ply 0 shows Start of game banner
+    // Replay at ply 0 shows Start of game banner and hides active Turn badge
     renderApp(
       root,
       makeView({ game: initial, history, replayPly: 0, isReplaying: true }),
@@ -2128,6 +2128,9 @@ describe('renderer (DOM)', () => {
     expect(root.querySelector('.status-banner')?.textContent).toContain(
       'Replay — Start of game (0 of 2)',
     );
+    expect(root.querySelector('.player-panel--active')).toBeNull();
+    expect(root.querySelector('.legend')?.textContent).toContain('Last move');
+    expect(root.querySelector('.legend')?.textContent).not.toContain("Machine's last move");
     expect(root.querySelector('[style]')).toBeNull();
   });
 
@@ -2219,6 +2222,14 @@ describe('renderer (DOM)', () => {
     themeSelect.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(callbacks.onStepReplay).toHaveBeenCalledTimes(1);
 
+    // Contenteditable target ignored
+    const editable = document.createElement('div');
+    editable.setAttribute('contenteditable', 'true');
+    root.appendChild(editable);
+    editable.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(callbacks.onStepReplay).toHaveBeenCalledTimes(1);
+    editable.remove();
+
     // Target inside .history-list ignored by root handler (handled directly by historyPanel)
     const moveBtn = root.querySelector<HTMLButtonElement>('.history-move-btn')!;
     moveBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
@@ -2236,6 +2247,11 @@ describe('renderer (DOM)', () => {
     expect(callbacks.onExitReplay).toHaveBeenCalledTimes(2);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(callbacks.onStepReplay).toHaveBeenCalledTimes(3);
+
+    // unmountApp immediately detaches document keydown listener even while root stays connected
+    unmountApp(root);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     expect(callbacks.onStepReplay).toHaveBeenCalledTimes(3);
   });
 

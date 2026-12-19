@@ -1666,4 +1666,32 @@ describe('GameController interactive move history replay', () => {
 
     controller.destroy();
   });
+
+  it('ignores non-finite ply/delta inputs and invokes optional onDestroy callback', () => {
+    vi.useFakeTimers();
+    const views: ViewState[] = [];
+    const onDestroy = vi.fn();
+    const controller = new GameController({
+      onRender: (view) => views.push(view),
+      onDestroy,
+      aiDelayMs: 100,
+    });
+
+    controller.selectNode(0);
+    vi.advanceTimersByTime(150);
+    expect(views.at(-1)!.history).toHaveLength(2);
+
+    const beforeInvalid = views.length;
+    controller.selectReplayPly(Number.NaN);
+    controller.selectReplayPly(Number.POSITIVE_INFINITY);
+    controller.selectReplayPly(Number.NEGATIVE_INFINITY);
+    controller.stepReplay(Number.NaN);
+    controller.stepReplay(Number.POSITIVE_INFINITY);
+    expect(views.length).toBe(beforeInvalid);
+    expect(views.at(-1)!.isReplaying).toBe(false);
+    expect(views.at(-1)!.replayPly).toBeNull();
+
+    controller.destroy();
+    expect(onDestroy).toHaveBeenCalledTimes(1);
+  });
 });

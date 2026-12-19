@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HistoryEntry } from '../src/engine/types';
 import {
   createHistoryPanel,
+  disposeHistoryPanel,
   updateHistoryPanel,
   type HistoryPanelCallbacks,
 } from '../src/ui/historyPanel';
@@ -296,5 +297,157 @@ describe('historyPanel component', () => {
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
     );
     expect(callbacks.onExitReplay).toHaveBeenCalledTimes(2);
+  });
+
+  it('scrolls only within .history-list without calling scrollIntoView', () => {
+    const callbacks = makeCallbacks();
+    const refs = createHistoryPanel(() => callbacks);
+    document.body.appendChild(refs.element);
+
+    const history: HistoryEntry[] = [
+      makeEntry(1, 'human', 'd7'),
+      makeEntry(2, 'machine', 'd1'),
+      makeEntry(3, 'human', 'a7'),
+      makeEntry(4, 'machine', 'g7'),
+    ];
+
+    updateHistoryPanel(refs, {
+      history,
+      startingPlayer: 'human',
+      replayPly: null,
+      isReplaying: false,
+    });
+
+    const list = refs.element.querySelector<HTMLOListElement>('.history-list')!;
+    const buttons = Array.from(
+      refs.element.querySelectorAll<HTMLButtonElement>('.history-move-btn'),
+    );
+    const scrollIntoViewSpies = buttons.map((btn) => {
+      const spy = vi.fn();
+      btn.scrollIntoView = spy;
+      return spy;
+    });
+
+    Object.defineProperty(list, 'clientHeight', { value: 60, configurable: true });
+    Object.defineProperty(list, 'scrollHeight', { value: 180, configurable: true });
+    buttons.forEach((btn, idx) => {
+      Object.defineProperty(btn, 'offsetTop', { value: idx * 40, configurable: true });
+      Object.defineProperty(btn, 'offsetHeight', { value: 30, configurable: true });
+    });
+
+    // Live mode scrolls list to bottom without calling scrollIntoView
+    list.scrollTop = 0;
+    updateHistoryPanel(refs, {
+      history,
+      startingPlayer: 'human',
+      replayPly: 0,
+      isReplaying: true,
+    });
+    expect(list.scrollTop).toBe(0);
+
+    // Return to live mode -> scrolls list to bottom (180) without calling scrollIntoView
+    updateHistoryPanel(refs, {
+      history,
+      startingPlayer: 'human',
+      replayPly: null,
+      isReplaying: false,
+    });
+    expect(list.scrollTop).toBe(180);
+
+    // Scrub up to ply 1 (offsetTop 0 < scrollTop 180) -> scrolls list up to 0
+    updateHistoryPanel(refs, {
+      history,
+      startingPlayer: 'human',
+      replayPly: 1,
+      isReplaying: true,
+    });
+    expect(list.scrollTop).toBe(0);
+
+    // Scrub down to ply 3 (offsetTop 80, bottom 110 > viewBottom 60) -> scrolls list to 50
+    updateHistoryPanel(refs, {
+      history,
+      startingPlayer: 'human',
+      replayPly: 3,
+      isReplaying: true,
+    });
+    expect(list.scrollTop).toBe(50);
+
+    for (const spy of scrollIntoViewSpies) {
+      expect(spy).not.toHaveBeenCalled();
+    }
+  });
+
+  it('resets copy feedback when history becomes empty, ignores detached resolution, and cancels timer on dispose', async () => {
+    vi.useFakeTimers();
+    let resolveCopy!: (value: boolean) => void;
+    const onCopyTranscript = vi.fn<() => Promise<boolean>>(
+      () =>
+        new Promise((resolve) => {
+          resolveCopy = resolve;
+        }),
+    );
+    const callbacks = makeCallbacks({ onCopyTranscript });
+    const refs = createHistoryPanel(() => callbacks);
+    document.body.appendChild(refs.element);
+
+    const history = [makeEntry(1, 'human', 'd7')];
+    updateHistoryPanel(refs, {
+      history,
+      startingPlayer: 'human',
+      replayPly: null,
+      isReplaying: false,
+    });
+
+    const copyBtn = refs.element.querySelector<HTMLButtonElement>(
+      '[data-action="copy-transcript"]',
+    )!;
+    const liveStatus = refs.element.querySelector('[aria-live="polite"]')!;
+
+    // Case 1: in-flight copy resolves after history resets to empty
+    copyBtn.click();
+    await Promise.resolve();
+    updateHistoryPanel(refs, {
+      history: [],
+      startingPlayer: 'human',
+      replayPly: null,
+      isReplaying: false,
+    });
+    resolveCopy(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(copyBtn.textContent).toBe('Copy');
+    expect(liveStatus.textContent).toBe('');
+
+    // Case 2: disposeHistoryPanel clears active feedback and cancels timer
+    onCopyTranscript.mockResolvedValueOnce(true);
+    updateHistoryPanel(refs, {
+      history,
+      startingPlayer: 'human',
+      replayPly: null,
+      isReplaying: false,
+    });
+    copyBtn.click();
+    await vi.waitFor(() => {
+      expect(copyBtn.textContent).toBe('Copied');
+    });
+    disposeHistoryPanel(refs);
+    expect(copyBtn.textContent).toBe('Copy');
+    expect(liveStatus.textContent).toBe('');
+
+    // Case 3: detached panel ignores late resolution
+    onCopyTranscript.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveCopy = resolve;
+        }),
+    );
+    copyBtn.click();
+    await Promise.resolve();
+    refs.element.remove();
+    resolveCopy(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(copyBtn.textContent).toBe('Copy');
+    expect(liveStatus.textContent).toBe('');
   });
 });
