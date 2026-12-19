@@ -88,14 +88,14 @@ Plan: `tasks/plan.md`
 - Handle `keydown` inside `.history-list` / `.history-move-btn`: `ArrowLeft`/`ArrowUp` → `onStepReplay(-1)`, `ArrowRight`/`ArrowDown` → `onStepReplay(1)`, `Home` → `onSelectReplayPly(0)`, `End`/`Escape` → `onExitReplay()`, calling `event.preventDefault()` and moving focus to the newly active `.history-move-btn` (or `.history-list` at ply `0`).
 
 **Acceptance criteria:**
-- [ ] `.history-header`, `.history-toolbar`, and `.sr-only` `aria-live="polite"` status node stay mounted persistently with zero vertical layout shift between live and replay modes
-- [ ] Played moves render as `<button type="button" class="history-move-btn" data-ply="...">` with `aria-current="step"` on the displayed ply; `.history-list` DOM identity is preserved when only `replayPly` changes
-- [ ] Transport buttons and Copy/Export buttons expose accurate `disabled` states, `aria-label`s, and invoke callbacks; Copy displays and announces `Copied` / `Copy failed` for ~1.5s
-- [ ] Keyboard navigation inside `.history-list` handles `ArrowLeft`/`ArrowUp`, `ArrowRight`/`ArrowDown`, `Home`, `End`, and `Escape` cleanly, moving focus to the newly active button (or `.history-list` at ply `0`)
+- [x] `.history-header`, `.history-toolbar`, and `.sr-only` `aria-live="polite"` status node stay mounted persistently with zero vertical layout shift between live and replay modes
+- [x] Played moves render as `<button type="button" class="history-move-btn" data-ply="...">` with `aria-current="step"` on the displayed ply; `.history-list` DOM identity is preserved when only `replayPly` changes
+- [x] Transport buttons and Copy/Export buttons expose accurate `disabled` states, `aria-label`s, and invoke callbacks; Copy displays and announces `Copied` / `Copy failed` for ~1.5s
+- [x] Keyboard navigation inside `.history-list` handles `ArrowLeft`/`ArrowUp`, `ArrowRight`/`ArrowDown`, `Home`, `End`, and `Escape` cleanly, moving focus to the newly active button (or `.history-list` at ply `0`)
 
 **Verification:**
-- [ ] Typecheck & lint pass: `npm run typecheck && npm run lint`
-- [ ] Existing tests pass: `npx vitest run tests/renderer.test.ts` (if `renderer.ts` wiring is completed in Task 4, verify both together in Task 4)
+- [x] Typecheck & lint pass: `npm run typecheck && npm run lint`
+- [x] Existing tests pass: `npx vitest run tests/renderer.test.ts` (if `renderer.ts` wiring is completed in Task 4, verify both together in Task 4)
 
 **Dependencies:** Task 2
 
