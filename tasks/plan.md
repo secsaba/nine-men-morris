@@ -50,13 +50,13 @@ src/engine/notation.ts (TranscriptOptions, formatTranscript)
 ### Phase 2: Interactive History Panel, Replay Rendering, Keyboard Scrubbing & Styling
 
 - [x] Task 3: Upgrade `src/ui/historyPanel.ts` to persistent `createHistoryPanel`/`updateHistoryPanel` with transport controls, Copy/Export actions + `aria-live` feedback, clickable `<button data-ply>` entries, in-place selection updates, and `.history-list` keyboard navigation
-- [ ] Task 4: Integrate replay mode into `src/ui/renderer.ts`, `src/main.ts`, and `src/styles/main.css` (replay status banner, `data-replay` framing, read-only intersections, both-player replay move markers, animation suppression, `pendingNodeFocus` guard, scoped root keyboard shortcuts, `bootstrap()` wiring, 4-theme CSS + `.sr-only`) and add `happy-dom` DOM tests in `tests/renderer.test.ts`
+- [x] Task 4: Integrate replay mode into `src/ui/renderer.ts`, `src/main.ts`, and `src/styles/main.css` (replay status banner, `data-replay` framing, read-only intersections, both-player replay move markers, animation suppression, `pendingNodeFocus` guard, scoped root keyboard shortcuts, `bootstrap()` wiring, 4-theme CSS + `.sr-only`) and add `happy-dom` DOM tests in `tests/renderer.test.ts`
 
 ### Checkpoint: Phase 2
 
-- [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
-- [ ] Zero inline `style=` attributes; production `<meta>` CSP in `vite.config.ts` is unchanged
-- [ ] Clicking moves, transport buttons, Copy/Export, keyboard scrubbing, and replay board rendering all work without focus loss or animation replay
+- [x] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
+- [x] Zero inline `style=` attributes; production `<meta>` CSP in `vite.config.ts` is unchanged
+- [x] Clicking moves, transport buttons, Copy/Export, keyboard scrubbing, and replay board rendering all work without focus loss or animation replay
 
 ### Phase 3: Spec Closure & Final Verification
 

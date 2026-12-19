@@ -54,6 +54,11 @@ function makeCallbacks(overrides: Partial<RendererCallbacks> = {}): RendererCall
     onRequestHint: vi.fn(),
     onUndo: vi.fn(),
     onNewGame: vi.fn(),
+    onSelectReplayPly: vi.fn(),
+    onStepReplay: vi.fn(),
+    onExitReplay: vi.fn(),
+    onCopyTranscript: vi.fn().mockResolvedValue(true),
+    onExportTranscript: vi.fn(),
     ...overrides,
   };
 }
@@ -1382,6 +1387,11 @@ describe('renderer (DOM)', () => {
       onRequestHint: () => controller?.requestHint(),
       onUndo: () => controller?.undo(),
       onNewGame: () => controller?.newGame(),
+      onSelectReplayPly: (ply) => controller?.selectReplayPly(ply),
+      onStepReplay: (delta) => controller?.stepReplay(delta),
+      onExitReplay: () => controller?.exitReplay(),
+      onCopyTranscript: () => Promise.resolve(true),
+      onExportTranscript: () => undefined,
     };
 
     try {
@@ -2020,5 +2030,290 @@ describe('renderer (DOM)', () => {
       callbacks,
     );
     expect(document.activeElement).toBe(coordsBtn);
+  });
+
+  it('renders replay status banner, data-replay framing, read-only nodes, and both-player last-move markers', () => {
+    const callbacks = makeCallbacks();
+    const initial = createInitialState();
+    const humanSlideGame: GameState = {
+      ...initial,
+      phase: 'moving',
+      currentPlayer: 'machine',
+      unplaced: { human: 0, machine: 0 },
+      board: initial.board.map((cell, idx) => {
+        if (idx === 9) return 'human';
+        if (idx === 3) return null;
+        if (idx === 8 || idx === 10) return 'machine';
+        return cell;
+      }),
+      lastMove: {
+        player: 'human',
+        action: 'move',
+        from: 1,
+        to: 9,
+        captured: 3,
+      },
+    };
+    const history = [
+      {
+        ply: 1,
+        player: 'human' as const,
+        action: 'move' as const,
+        from: 1,
+        to: 9,
+        captured: 3,
+        notation: 'd7–d6 ×g4',
+      },
+      {
+        ply: 2,
+        player: 'machine' as const,
+        action: 'place' as const,
+        from: null,
+        to: 10,
+        captured: null,
+        notation: 'g7',
+      },
+    ];
+
+    // Live mode: Human lastMove markers are NOT rendered
+    renderApp(
+      root,
+      makeView({ game: humanSlideGame, history, replayPly: null, isReplaying: false }),
+      callbacks,
+    );
+    expect(root.querySelector('.arena')?.getAttribute('data-replay')).toBe('live');
+    expect(root.querySelector('.machine-move-trail')).toBeNull();
+    expect(root.querySelector('.machine-move-dest')).toBeNull();
+
+    // Replay mode at ply 1: shows Human move markers, read-only nodes, and replay status banner
+    renderApp(
+      root,
+      makeView({ game: humanSlideGame, history, replayPly: 1, isReplaying: true }),
+      callbacks,
+    );
+    expect(root.querySelector('.arena')?.getAttribute('data-replay')).toBe('active');
+    expect(root.querySelector('.status-dot--replay')).not.toBeNull();
+    expect(root.querySelector('.status-banner')?.textContent).toContain(
+      'Replay — Move 1 of 2 (You: d7–d6 ×g4)',
+    );
+    expect(root.querySelector('.status-banner')?.textContent).toContain(
+      'Board is read-only — press Live or Esc to return',
+    );
+    expect(root.querySelector('.machine-move-trail')).not.toBeNull();
+    expect(root.querySelector('.machine-move-origin')).not.toBeNull();
+    expect(root.querySelector('.machine-move-dest')).not.toBeNull();
+    expect(root.querySelector('.machine-capture-ring')).not.toBeNull();
+    expect(root.querySelector('.stone-visual--placed')).toBeNull();
+    expect(root.querySelector('.animation-layer')).toBeNull();
+
+    // All nodes are strictly read-only during replay
+    for (const node of root.querySelectorAll('[data-node]')) {
+      expect(node.getAttribute('tabindex')).toBe('-1');
+      expect(node.getAttribute('aria-disabled')).toBe('true');
+    }
+    root.querySelector<SVGGElement>('[data-node="0"]')?.dispatchEvent(new MouseEvent('click'));
+    expect(callbacks.onNodeSelect).not.toHaveBeenCalled();
+
+    // Advantage bar reflects the inspected game state
+    expect(root.querySelector('.eval-bar')?.getAttribute('aria-valuenow')).toBe(
+      String(evaluatePosition(humanSlideGame).humanPercent),
+    );
+
+    // Replay at ply 0 shows Start of game banner
+    renderApp(
+      root,
+      makeView({ game: initial, history, replayPly: 0, isReplaying: true }),
+      callbacks,
+    );
+    expect(root.querySelector('.status-banner')?.textContent).toContain(
+      'Replay — Start of game (0 of 2)',
+    );
+    expect(root.querySelector('[style]')).toBeNull();
+  });
+
+  it('suppresses piece motion animations across replay entry, scrubbing, and exit and clears pending board focus', () => {
+    const callbacks = makeCallbacks();
+    const s0 = createInitialState();
+    const s1: GameState = {
+      ...s0,
+      board: s0.board.map((cell, idx) => (idx === 1 ? 'human' : cell)),
+      currentPlayer: 'machine',
+      unplaced: { human: 8, machine: 9 },
+      lastMove: { player: 'human', action: 'place', from: null, to: 1, captured: null },
+    };
+    const history = [
+      {
+        ply: 1,
+        player: 'human' as const,
+        action: 'place' as const,
+        from: null,
+        to: 1,
+        captured: null,
+        notation: 'd7',
+      },
+    ];
+
+    renderApp(root, makeView({ game: s0, history: [] }), callbacks);
+    const node0 = root.querySelector<SVGGElement>('[data-node="0"]');
+    node0?.focus();
+    expect(document.activeElement).toBe(node0);
+
+    // Enter replay -> no animation
+    renderApp(root, makeView({ game: s0, history, replayPly: 0, isReplaying: true }), callbacks);
+    expect(root.querySelector('.stone-visual--placed')).toBeNull();
+    expect(root.querySelector('.animation-layer')).toBeNull();
+
+    // Focus a history control before exiting replay
+    const liveBtn = root.querySelector<HTMLButtonElement>('[data-action="replay-live"]')!;
+    liveBtn.focus();
+
+    // Exit replay back to live -> no animation and does not steal focus back to node 0
+    renderApp(
+      root,
+      makeView({ game: s1, history, replayPly: null, isReplaying: false }),
+      callbacks,
+    );
+    expect(root.querySelector('.stone-visual--placed')).toBeNull();
+    expect(root.querySelector('.animation-layer')).toBeNull();
+    expect(document.activeElement).not.toBe(root.querySelector('[data-node="0"]'));
+  });
+
+  it('handles scoped app-root keyboard shortcuts while ignoring inputs, history list, modifiers, and vertical arrows', () => {
+    const callbacks = makeCallbacks();
+    const history = [
+      {
+        ply: 1,
+        player: 'human' as const,
+        action: 'place' as const,
+        from: null,
+        to: 1,
+        captured: null,
+        notation: 'd7',
+      },
+    ];
+
+    // Live mode: ArrowLeft steps back; ArrowRight/Home/End/Escape/ArrowUp/ArrowDown do not trigger
+    renderApp(root, makeView({ history, replayPly: null, isReplaying: false }), callbacks);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(callbacks.onStepReplay).toHaveBeenCalledWith(-1);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(callbacks.onStepReplay).toHaveBeenCalledTimes(1);
+
+    // Modifier keys ignored
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', ctrlKey: true, bubbles: true }),
+    );
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', metaKey: true, bubbles: true }),
+    );
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true }),
+    );
+    expect(callbacks.onStepReplay).toHaveBeenCalledTimes(1);
+
+    // Form control target ignored
+    const themeSelect = root.querySelector<HTMLSelectElement>('[data-action="theme-select"]')!;
+    themeSelect.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(callbacks.onStepReplay).toHaveBeenCalledTimes(1);
+
+    // Target inside .history-list ignored by root handler (handled directly by historyPanel)
+    const moveBtn = root.querySelector<HTMLButtonElement>('.history-move-btn')!;
+    moveBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(callbacks.onStepReplay).toHaveBeenCalledTimes(2); // only from historyPanel
+
+    // Replay mode: ArrowRight, Home, End, Escape work at root; ArrowUp/ArrowDown ignored
+    renderApp(root, makeView({ history, replayPly: 0, isReplaying: true }), callbacks);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(callbacks.onStepReplay).toHaveBeenLastCalledWith(1);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    expect(callbacks.onSelectReplayPly).toHaveBeenLastCalledWith(0);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(callbacks.onExitReplay).toHaveBeenCalledTimes(1);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(callbacks.onExitReplay).toHaveBeenCalledTimes(2);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(callbacks.onStepReplay).toHaveBeenCalledTimes(3);
+  });
+
+  it('wires move history replay, copy, and export end-to-end through bootstrap()', async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const originalClipboard = navigator.clipboard;
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    const createObjectURL = vi.fn().mockReturnValue('blob:e2e');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', {
+      value: createObjectURL,
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      value: revokeObjectURL,
+      configurable: true,
+      writable: true,
+    });
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+
+    try {
+      const controller = bootstrap(root);
+      expect(controller).not.toBeNull();
+
+      // Play ply 1 (human) and ply 2 (machine)
+      root.querySelector<SVGGElement>('[data-node="1"]')?.dispatchEvent(new MouseEvent('click'));
+      vi.advanceTimersByTime(400);
+      expect(controller?.getViewState().history).toHaveLength(2);
+
+      // Click ply 1 button to enter replay
+      root.querySelector<HTMLButtonElement>('.history-move-btn[data-ply="1"]')?.click();
+      expect(root.querySelector('.arena')?.getAttribute('data-replay')).toBe('active');
+      expect(root.querySelector('.status-banner')?.textContent).toContain('Replay — Move 1 of 2');
+      expect(root.querySelector('[style]')).toBeNull();
+
+      // Copy full live transcript while replaying
+      root.querySelector<HTMLButtonElement>('[data-action="copy-transcript"]')?.click();
+      await vi.waitFor(() => {
+        expect(writeText).toHaveBeenCalledTimes(1);
+      });
+      expect(writeText.mock.calls[0]?.[0]).toContain("Nine Men's Morris");
+      expect(writeText.mock.calls[0]?.[0]).toContain('1. d7 | ');
+
+      // Export transcript
+      root.querySelector<HTMLButtonElement>('[data-action="export-transcript"]')?.click();
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+
+      // Return to live mode via Live button
+      root.querySelector<HTMLButtonElement>('[data-action="replay-live"]')?.click();
+      expect(root.querySelector('.arena')?.getAttribute('data-replay')).toBe('live');
+
+      controller?.destroy();
+    } finally {
+      clickSpy.mockRestore();
+      Object.defineProperty(navigator, 'clipboard', {
+        value: originalClipboard,
+        configurable: true,
+      });
+      Object.defineProperty(URL, 'createObjectURL', {
+        value: originalCreateObjectURL,
+        configurable: true,
+        writable: true,
+      });
+      Object.defineProperty(URL, 'revokeObjectURL', {
+        value: originalRevokeObjectURL,
+        configurable: true,
+        writable: true,
+      });
+    }
   });
 });

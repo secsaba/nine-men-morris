@@ -23,7 +23,7 @@ import type {
   Point,
 } from '../engine/types';
 import { createTopBar, updateTopBar, type TopBarRefs } from './controls';
-import { renderHistoryPanel } from './historyPanel';
+import { createHistoryPanel, updateHistoryPanel, type HistoryPanelRefs } from './historyPanel';
 import type { ThemeId } from './theme';
 
 export interface ViewState {
@@ -57,6 +57,11 @@ export interface RendererCallbacks {
   readonly onRequestHint: () => void;
   readonly onUndo: () => void;
   readonly onNewGame: () => void;
+  readonly onSelectReplayPly: (ply: number) => void;
+  readonly onStepReplay: (delta: number) => void;
+  readonly onExitReplay: () => void;
+  readonly onCopyTranscript: () => Promise<boolean> | boolean;
+  readonly onExportTranscript: () => void;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -95,6 +100,25 @@ function getStatusText(view: ViewState): {
   readonly dotClass: string;
 } {
   const { game, isMachineThinking, activeHint } = view;
+
+  if (view.isReplaying && view.replayPly !== null) {
+    const total = view.history.length;
+    if (view.replayPly === 0) {
+      return {
+        primary: `Replay — Start of game (0 of ${total})`,
+        hint: 'Board is read-only — press Live or Esc to return',
+        dotClass: 'status-dot--replay',
+      };
+    }
+    const entry = view.history[view.replayPly - 1];
+    const actor = entry?.player === 'human' ? 'You' : 'Machine';
+    const summary = entry ? ` (${actor}: ${entry.notation})` : '';
+    return {
+      primary: `Replay — Move ${view.replayPly} of ${total}${summary}`,
+      hint: 'Board is read-only — press Live or Esc to return',
+      dotClass: 'status-dot--replay',
+    };
+  }
 
   if (game.result !== null) {
     if (game.result.kind === 'draw') {
@@ -273,7 +297,12 @@ function renderPlayerPanel(view: ViewState, player: Player): HTMLElement {
 
 function isNodeInteractive(view: ViewState, node: NodeId): boolean {
   const { game, isMachineThinking, legalDestinations, capturableNodes } = view;
-  if (game.phase === 'gameOver' || isMachineThinking || game.currentPlayer !== 'human') {
+  if (
+    view.isReplaying ||
+    game.phase === 'gameOver' ||
+    isMachineThinking ||
+    game.currentPlayer !== 'human'
+  ) {
     return false;
   }
   if (game.pendingCapture) {
@@ -601,8 +630,10 @@ function renderBoardSvg(
     svg.appendChild(renderMillHighlights(formedMills));
   }
 
-  // 3. Machine last-move trail & origin/capture markers (rendered beneath pieces)
-  if (lastMove !== null && lastMove.player === 'machine') {
+  // 3. Last-move trail & origin/capture markers (Machine in live mode; both players in replay)
+  const showLastMoveMarkers =
+    lastMove !== null && (view.isReplaying || lastMove.player === 'machine');
+  if (showLastMoveMarkers) {
     svg.appendChild(renderMachineMoveMarkers(lastMove, game.board));
   }
 
@@ -619,11 +650,7 @@ function renderBoardSvg(
     const isLegalDest = legalSet.has(node);
     const isCapturable = captureSet.has(node);
     const isSelected = selectedNode === node;
-    const isMachineDest =
-      lastMove !== null &&
-      lastMove.player === 'machine' &&
-      lastMove.to === node &&
-      cell === 'machine';
+    const isMachineDest = showLastMoveMarkers && lastMove.to === node && cell === lastMove.player;
 
     const labelParts = [`Intersection ${NODE_LABELS[node] ?? node}`];
     if (cell === 'human') labelParts.push('your piece');
@@ -790,11 +817,18 @@ interface ArenaSnapshot {
   readonly legalDestinations: readonly NodeId[];
   readonly capturableNodes: readonly NodeId[];
   readonly isMachineThinking: boolean;
+  readonly isReplaying: boolean;
   readonly activeHint: HintResult | null;
 }
 
 function detectMoveTransition(prev: ArenaSnapshot | null, view: ViewState): MoveTransition | null {
-  if (prev === null || prev.game === view.game || view.game.lastMove === null) {
+  if (
+    prev === null ||
+    prev.isReplaying ||
+    view.isReplaying ||
+    prev.game === view.game ||
+    view.game.lastMove === null
+  ) {
     return null;
   }
 
@@ -909,10 +943,9 @@ interface AppShell {
   readonly statusHint: HTMLSpanElement;
   readonly evalBar: EvalBarRefs;
   readonly arena: HTMLDivElement;
-  readonly historyPanel: HTMLElement;
+  readonly historyPanel: HistoryPanelRefs;
   lastArena: ArenaSnapshot | null;
-  lastHistory: readonly HistoryEntry[] | null;
-  lastStartingPlayer: Player | null;
+  lastView: ViewState | null;
   callbacks: RendererCallbacks;
   pendingNodeFocus: string | null;
 }
@@ -927,6 +960,7 @@ function isSameArena(prev: ArenaSnapshot | null, view: ViewState): boolean {
     prev.game === view.game &&
     prev.selectedNode === view.selectedNode &&
     prev.isMachineThinking === view.isMachineThinking &&
+    prev.isReplaying === view.isReplaying &&
     prev.activeHint === view.activeHint &&
     sameNodeList(prev.legalDestinations, view.legalDestinations) &&
     sameNodeList(prev.capturableNodes, view.capturableNodes)
@@ -978,7 +1012,12 @@ function createLegendItem(swatchClass: string, text: string): HTMLElement {
 }
 
 function restoreBoardFocus(shell: AppShell, view: ViewState): void {
-  if (shell.pendingNodeFocus === null || view.isMachineThinking || view.game.phase === 'gameOver') {
+  if (
+    shell.pendingNodeFocus === null ||
+    view.isReplaying ||
+    view.isMachineThinking ||
+    view.game.phase === 'gameOver'
+  ) {
     return;
   }
 
@@ -1001,13 +1040,18 @@ function restoreBoardFocus(shell: AppShell, view: ViewState): void {
   }
 }
 
+function isFormControlTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  const tag = target.tagName;
+  return tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA';
+}
+
 function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
   root.replaceChildren();
 
-  const historyPanel = document.createElement('section');
-  historyPanel.className = 'history-panel';
-  historyPanel.setAttribute('aria-label', 'Move history');
-
+  const historyPanel = createHistoryPanel(() => shell.callbacks);
   const topBar = createTopBar(() => shell.callbacks);
   const evalBar = createEvalBar();
 
@@ -1020,8 +1064,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     arena: document.createElement('div'),
     historyPanel,
     lastArena: null,
-    lastHistory: null,
-    lastStartingPlayer: null,
+    lastView: null,
     callbacks,
     pendingNodeFocus: null,
   };
@@ -1053,12 +1096,53 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     createLegendItem('legend-swatch--capture', 'Capturable / taken'),
   );
 
-  root.append(topBar.element, banner, evalBar.element, shell.arena, historyPanel, legend);
+  root.append(topBar.element, banner, evalBar.element, shell.arena, historyPanel.element, legend);
   root.addEventListener('focusin', (event) => {
     if (isOutsideArenaElement(event.target, shell.arena)) {
       shell.pendingNodeFocus = null;
     }
   });
+
+  const onDocumentKeyDown = (event: KeyboardEvent): void => {
+    if (!root.isConnected) {
+      document.removeEventListener('keydown', onDocumentKeyDown);
+      return;
+    }
+    const view = shell.lastView;
+    if (!view || view.history.length === 0) {
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    const target = event.target;
+    if (
+      isFormControlTarget(target) ||
+      (target instanceof Element && target.closest('.history-list') !== null)
+    ) {
+      return;
+    }
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      shell.callbacks.onStepReplay(-1);
+      return;
+    }
+    if (!view.isReplaying) {
+      return;
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      shell.callbacks.onStepReplay(1);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      shell.callbacks.onSelectReplayPly(0);
+    } else if (event.key === 'End' || event.key === 'Escape') {
+      event.preventDefault();
+      shell.callbacks.onExitReplay();
+    }
+  };
+  document.addEventListener('keydown', onDocumentKeyDown);
+
   SHELL_CACHE.set(root, shell);
   return shell;
 }
@@ -1066,6 +1150,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
 export function renderApp(root: HTMLElement, view: ViewState, callbacks: RendererCallbacks): void {
   const shell = SHELL_CACHE.get(root) ?? mountShell(root, callbacks);
   shell.callbacks = callbacks;
+  shell.lastView = view;
 
   updateTopBar(shell.topBar, {
     difficulty: view.difficulty,
@@ -1078,8 +1163,9 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
     canUndo: view.canUndo,
   });
 
-  // Update board coordinate visibility in place without re-rendering .arena
+  // Update board coordinate visibility and replay framing in place without re-rendering .arena
   shell.arena.setAttribute('data-coords', view.showCoordinates ? 'visible' : 'hidden');
+  shell.arena.setAttribute('data-replay', view.isReplaying ? 'active' : 'live');
 
   // Update persistent aria-live status banner in place
   const status = getStatusText(view);
@@ -1091,9 +1177,9 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
   updateEvalBar(shell.evalBar, view.game, view.evaluation);
 
   // Remember board focus across re-renders & Machine thinking transitions;
-  // clear stale focus on gameOver or when focus intentionally leaves the arena.
+  // clear stale focus during replay, on gameOver, or when focus intentionally leaves the arena.
   const activeNodeSelector = captureNodeFocusSelector(shell.arena);
-  if (view.game.phase === 'gameOver') {
+  if (view.isReplaying || view.game.phase === 'gameOver') {
     shell.pendingNodeFocus = null;
   } else if (activeNodeSelector !== null) {
     shell.pendingNodeFocus = activeNodeSelector;
@@ -1123,14 +1209,16 @@ export function renderApp(root: HTMLElement, view: ViewState, callbacks: Rendere
       legalDestinations: view.legalDestinations,
       capturableNodes: view.capturableNodes,
       isMachineThinking: view.isMachineThinking,
+      isReplaying: view.isReplaying,
       activeHint: view.activeHint,
     };
     restoreBoardFocus(shell, view);
   }
 
-  if (shell.lastHistory !== view.history || shell.lastStartingPlayer !== view.game.startingPlayer) {
-    renderHistoryPanel(shell.historyPanel, view.history, view.game.startingPlayer);
-    shell.lastHistory = view.history;
-    shell.lastStartingPlayer = view.game.startingPlayer;
-  }
+  updateHistoryPanel(shell.historyPanel, {
+    history: view.history,
+    startingPlayer: view.game.startingPlayer,
+    replayPly: view.replayPly,
+    isReplaying: view.isReplaying,
+  });
 }

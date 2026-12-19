@@ -124,15 +124,15 @@ Plan: `tasks/plan.md`
 4. In `tests/renderer.test.ts`, update `makeCallbacks` and add `happy-dom` tests covering clickable move buttons, `aria-current="step"`, `.history-list` preservation across `replayPly` changes, transport & Copy/Export button states and `aria-live` feedback, keyboard scrubbing inside `.history-list` (with focus tracking), scoped app-root shortcuts, `data-replay="active"`, read-only board intersections, both-player replay move markers, replay status banner text, animation suppression, and zero inline `style=` attributes.
 
 **Acceptance criteria:**
-- [ ] Replay mode renders `data-replay="active"`, read-only intersections, replay status banner, Advantage Bar for the inspected ply, and last-move markers for both Human and Machine moves
-- [ ] Piece motion animations are suppressed when entering, scrubbing, or exiting replay, and `pendingNodeFocus` does not steal focus from the History panel
-- [ ] App-root keyboard shortcuts ignore form controls, `.history-list` targets, modifier keys, and `ArrowUp`/`ArrowDown`
-- [ ] `bootstrap()` wires Copy/Export to `copyTextToClipboard`/`downloadTextFile` with `controller.getTranscript()`
-- [ ] Zero inline `style=` attributes; all new styles are tokenized across all 4 themes and responsive on mobile
+- [x] Replay mode renders `data-replay="active"`, read-only intersections, replay status banner, Advantage Bar for the inspected ply, and last-move markers for both Human and Machine moves
+- [x] Piece motion animations are suppressed when entering, scrubbing, or exiting replay, and `pendingNodeFocus` does not steal focus from the History panel
+- [x] App-root keyboard shortcuts ignore form controls, `.history-list` targets, modifier keys, and `ArrowUp`/`ArrowDown`
+- [x] `bootstrap()` wires Copy/Export to `copyTextToClipboard`/`downloadTextFile` with `controller.getTranscript()`
+- [x] Zero inline `style=` attributes; all new styles are tokenized across all 4 themes and responsive on mobile
 
 **Verification:**
-- [ ] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts tests/notation.test.ts tests/transcript.test.ts`
-- [ ] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
+- [x] Tests pass: `npx vitest run tests/renderer.test.ts tests/controller.test.ts tests/notation.test.ts tests/transcript.test.ts`
+- [x] Typecheck, lint & build pass: `npm run typecheck && npm run lint && npm run build`
 
 **Dependencies:** Task 3
 
@@ -148,9 +148,9 @@ Plan: `tasks/plan.md`
 
 ## Checkpoint: Phase 2 (After Tasks 3–4)
 
-- [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
-- [ ] Zero inline `style=` attributes; `vite.config.ts` production `<meta>` CSP is unchanged
-- [ ] Interactive replay, transport controls, Copy/Export, keyboard scrubbing, and replay board rendering are verified
+- [x] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
+- [x] Zero inline `style=` attributes; `vite.config.ts` production `<meta>` CSP is unchanged
+- [x] Interactive replay, transport controls, Copy/Export, keyboard scrubbing, and replay board rendering are verified
 
 ---
 

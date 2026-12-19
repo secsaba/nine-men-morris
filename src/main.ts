@@ -4,6 +4,7 @@ import { resolveInitialShowCoordinates, saveShowCoordinates } from './ui/coordin
 import { renderApp } from './ui/renderer';
 import { createSoundPlayer, resolveInitialMuted, saveMuted } from './ui/sound';
 import { applyTheme, resolveInitialTheme, saveTheme } from './ui/theme';
+import { copyTextToClipboard, downloadTextFile, TRANSCRIPT_FILENAME } from './ui/transcript';
 
 export function bootstrap(root: HTMLElement | null): GameController | null {
   if (!root) {
@@ -48,6 +49,16 @@ export function bootstrap(root: HTMLElement | null): GameController | null {
         onRequestHint: () => controller?.requestHint(),
         onUndo: () => controller?.undo(),
         onNewGame: () => controller?.newGame(),
+        onSelectReplayPly: (ply) => controller?.selectReplayPly(ply),
+        onStepReplay: (delta) => controller?.stepReplay(delta),
+        onExitReplay: () => controller?.exitReplay(),
+        onCopyTranscript: () =>
+          controller ? copyTextToClipboard(controller.getTranscript()) : Promise.resolve(false),
+        onExportTranscript: () => {
+          if (controller) {
+            downloadTextFile(TRANSCRIPT_FILENAME, controller.getTranscript());
+          }
+        },
       });
     },
   });
