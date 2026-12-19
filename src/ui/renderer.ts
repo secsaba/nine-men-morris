@@ -446,7 +446,7 @@ function renderMillHighlights(mills: readonly Mill[]): SVGGElement {
   return group;
 }
 
-function renderMachineMoveMarkers(lastMove: LastMove, board: readonly Cell[]): SVGGElement {
+function renderLastMoveMarkers(lastMove: LastMove, board: readonly Cell[]): SVGGElement {
   const markerGroup = svgEl('g', { 'aria-hidden': 'true' });
 
   if (lastMove.from !== null) {
@@ -639,7 +639,7 @@ function renderBoardSvg(
   const showLastMoveMarkers =
     lastMove !== null && (view.isReplaying || lastMove.player === 'machine');
   if (showLastMoveMarkers) {
-    svg.appendChild(renderMachineMoveMarkers(lastMove, game.board));
+    svg.appendChild(renderLastMoveMarkers(lastMove, game.board));
   }
 
   // 4. Intersections & pieces
@@ -655,7 +655,7 @@ function renderBoardSvg(
     const isLegalDest = legalSet.has(node);
     const isCapturable = captureSet.has(node);
     const isSelected = selectedNode === node;
-    const isMachineDest = showLastMoveMarkers && lastMove.to === node && cell === lastMove.player;
+    const isLastMoveDest = showLastMoveMarkers && lastMove.to === node && cell === lastMove.player;
 
     const labelParts = [`Intersection ${NODE_LABELS[node] ?? node}`];
     if (cell === 'human') labelParts.push('your piece');
@@ -728,8 +728,8 @@ function renderBoardSvg(
       );
     }
 
-    // Machine last-move destination highlight
-    if (isMachineDest) {
+    // Last-move destination highlight
+    if (isLastMoveDest) {
       group.appendChild(
         svgEl('circle', {
           cx: pt.x,
@@ -1050,18 +1050,60 @@ function isFormControlTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {
     return false;
   }
-  const tag = target.tagName;
-  if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') {
+  if (target.tagName === 'SELECT' || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
     return true;
   }
-  if (
+  return (
     target instanceof HTMLElement &&
     (target.isContentEditable ||
       target.closest('[contenteditable=""], [contenteditable="true"]') !== null)
-  ) {
-    return true;
-  }
-  return false;
+  );
+}
+
+function createDocumentKeyDownHandler(
+  root: HTMLElement,
+  shell: AppShell,
+): (event: KeyboardEvent) => void {
+  return (event: KeyboardEvent): void => {
+    if (!root.isConnected) {
+      shell.dispose();
+      return;
+    }
+    const view = shell.lastView;
+    if (!view || view.history.length === 0 || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    const target = event.target;
+    if (
+      isFormControlTarget(target) ||
+      (target instanceof Element && target.closest('.history-list') !== null)
+    ) {
+      return;
+    }
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      shell.callbacks.onStepReplay(-1);
+      return;
+    }
+    if (!view.isReplaying) {
+      return;
+    }
+    switch (event.key) {
+      case 'ArrowRight':
+        event.preventDefault();
+        shell.callbacks.onStepReplay(1);
+        break;
+      case 'Home':
+        event.preventDefault();
+        shell.callbacks.onSelectReplayPly(0);
+        break;
+      case 'End':
+      case 'Escape':
+        event.preventDefault();
+        shell.callbacks.onExitReplay();
+        break;
+    }
+  };
 }
 
 function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
@@ -1125,44 +1167,7 @@ function mountShell(root: HTMLElement, callbacks: RendererCallbacks): AppShell {
     }
   });
 
-  function onDocumentKeyDown(event: KeyboardEvent): void {
-    if (!root.isConnected) {
-      dispose();
-      return;
-    }
-    const view = shell.lastView;
-    if (!view || view.history.length === 0) {
-      return;
-    }
-    if (event.ctrlKey || event.metaKey || event.altKey) {
-      return;
-    }
-    const target = event.target;
-    if (
-      isFormControlTarget(target) ||
-      (target instanceof Element && target.closest('.history-list') !== null)
-    ) {
-      return;
-    }
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      shell.callbacks.onStepReplay(-1);
-      return;
-    }
-    if (!view.isReplaying) {
-      return;
-    }
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      shell.callbacks.onStepReplay(1);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      shell.callbacks.onSelectReplayPly(0);
-    } else if (event.key === 'End' || event.key === 'Escape') {
-      event.preventDefault();
-      shell.callbacks.onExitReplay();
-    }
-  }
+  const onDocumentKeyDown = createDocumentKeyDownHandler(root, shell);
   document.addEventListener('keydown', onDocumentKeyDown);
 
   SHELL_CACHE.set(root, shell);

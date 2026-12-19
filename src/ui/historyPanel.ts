@@ -26,6 +26,7 @@ export interface HistoryPanelRefs {
   readonly exportButton: HTMLButtonElement;
   readonly copyStatus: HTMLSpanElement;
   readonly body: HTMLDivElement;
+  readonly getCallbacks: () => HistoryPanelCallbacks;
   lastHistory: readonly HistoryEntry[] | null;
   lastStartingPlayer: Player | null;
   lastState: HistoryPanelState | null;
@@ -39,21 +40,36 @@ export interface HistoryPanelRefs {
 
 const COPY_FEEDBACK_MS = 1500;
 
+function playerLabel(player: Player): string {
+  return player === 'human' ? 'You' : 'Machine';
+}
+
 function createActionButton(
   label: string,
   action: string,
   ariaLabel: string,
   onClick: () => void,
-  extraClass = '',
 ): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = extraClass ? `history-btn ${extraClass}` : 'history-btn';
+  button.className = 'history-btn';
   button.textContent = label;
   button.setAttribute('data-action', action);
   button.setAttribute('aria-label', ariaLabel);
   button.addEventListener('click', onClick);
   return button;
+}
+
+function createButtonGroup(
+  ariaLabel: string,
+  buttons: readonly HTMLButtonElement[],
+): HTMLDivElement {
+  const group = document.createElement('div');
+  group.className = 'history-btn-group';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', ariaLabel);
+  group.append(...buttons);
+  return group;
 }
 
 function formatHistoryCount(state: HistoryPanelState): string {
@@ -108,42 +124,38 @@ function triggerCopy(refs: HistoryPanelRefs, getCallbacks: () => HistoryPanelCal
     });
 }
 
-function handleListKeyDown(
-  event: KeyboardEvent,
-  refs: HistoryPanelRefs,
-  getCallbacks: () => HistoryPanelCallbacks,
-): void {
+function handleListKeyDown(event: KeyboardEvent, refs: HistoryPanelRefs): void {
   if (event.ctrlKey || event.metaKey || event.altKey) {
     return;
   }
-  const callbacks = getCallbacks();
+  const callbacks = refs.getCallbacks();
   const canStepBack = (refs.lastState?.history.length ?? 0) > 0 && refs.lastState?.replayPly !== 0;
   const canStepForward = refs.lastState?.isReplaying === true;
 
-  if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+  const runNav = (canMove: boolean, action: () => void): void => {
     event.preventDefault();
-    if (canStepBack) {
+    if (canMove) {
       refs.pendingKeyboardFocus = true;
     }
-    callbacks.onStepReplay(-1);
-  } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-    event.preventDefault();
-    if (canStepForward) {
-      refs.pendingKeyboardFocus = true;
-    }
-    callbacks.onStepReplay(1);
-  } else if (event.key === 'Home') {
-    event.preventDefault();
-    if (canStepBack) {
-      refs.pendingKeyboardFocus = true;
-    }
-    callbacks.onSelectReplayPly(0);
-  } else if (event.key === 'End' || event.key === 'Escape') {
-    event.preventDefault();
-    if (canStepForward) {
-      refs.pendingKeyboardFocus = true;
-    }
-    callbacks.onExitReplay();
+    action();
+  };
+
+  switch (event.key) {
+    case 'ArrowLeft':
+    case 'ArrowUp':
+      runNav(canStepBack, () => callbacks.onStepReplay(-1));
+      break;
+    case 'ArrowRight':
+    case 'ArrowDown':
+      runNav(canStepForward, () => callbacks.onStepReplay(1));
+      break;
+    case 'Home':
+      runNav(canStepBack, () => callbacks.onSelectReplayPly(0));
+      break;
+    case 'End':
+    case 'Escape':
+      runNav(canStepForward, () => callbacks.onExitReplay());
+      break;
   }
 }
 
@@ -156,25 +168,58 @@ function buildMoveButton(
   button.className = 'history-move-btn';
   button.textContent = entry.notation;
   button.setAttribute('data-ply', String(entry.ply));
-  const actor = entry.player === 'human' ? 'You' : 'Machine';
-  button.setAttribute('aria-label', `Move ${entry.ply}, ${actor}: ${entry.notation}`);
+  button.setAttribute(
+    'aria-label',
+    `Move ${entry.ply}, ${playerLabel(entry.player)}: ${entry.notation}`,
+  );
   button.addEventListener('click', () => getCallbacks().onSelectReplayPly(entry.ply));
   return button;
+}
+
+function buildHistoryRow(
+  turnNumber: number,
+  first: HistoryEntry,
+  second: HistoryEntry | undefined,
+  refs: HistoryPanelRefs,
+): HTMLLIElement {
+  const row = document.createElement('li');
+  row.className = 'history-row';
+
+  const num = document.createElement('span');
+  num.className = 'history-turn-num';
+  num.textContent = `${turnNumber}.`;
+
+  const firstBtn = buildMoveButton(first, refs.getCallbacks);
+  refs.moveButtons.set(first.ply, firstBtn);
+
+  let secondEl: HTMLElement;
+  if (second) {
+    const secondBtn = buildMoveButton(second, refs.getCallbacks);
+    refs.moveButtons.set(second.ply, secondBtn);
+    secondEl = secondBtn;
+  } else {
+    const placeholder = document.createElement('span');
+    placeholder.className = 'history-move-placeholder';
+    placeholder.textContent = '—';
+    placeholder.setAttribute('aria-hidden', 'true');
+    secondEl = placeholder;
+  }
+
+  row.append(num, firstBtn, secondEl);
+  return row;
 }
 
 function rebuildHistoryBody(
   refs: HistoryPanelRefs,
   history: readonly HistoryEntry[],
   startingPlayer: Player,
-  getCallbacks: () => HistoryPanelCallbacks,
 ): void {
   refs.body.replaceChildren();
   refs.moveButtons = new Map<number, HTMLButtonElement>();
   refs.listEl = null;
   refs.activePly = 0;
 
-  const plyCount = history.length;
-  if (plyCount === 0) {
+  if (history.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'history-empty';
     empty.textContent = 'No moves yet';
@@ -182,8 +227,8 @@ function rebuildHistoryBody(
     return;
   }
 
-  const firstLabel = startingPlayer === 'human' ? 'You' : 'Machine';
-  const secondLabel = startingPlayer === 'human' ? 'Machine' : 'You';
+  const firstLabel = playerLabel(startingPlayer);
+  const secondLabel = playerLabel(startingPlayer === 'human' ? 'machine' : 'human');
 
   const colHeaders = document.createElement('div');
   colHeaders.className = 'history-columns';
@@ -198,43 +243,17 @@ function rebuildHistoryBody(
   list.className = 'history-list';
   list.tabIndex = 0;
   list.setAttribute('aria-label', 'Move list');
-  list.addEventListener('keydown', (event) => handleListKeyDown(event, refs, getCallbacks));
+  list.addEventListener('keydown', (event) => handleListKeyDown(event, refs));
   list.addEventListener('focusout', (event) => {
     if (!(event.relatedTarget instanceof Node && list.contains(event.relatedTarget))) {
       refs.pendingKeyboardFocus = false;
     }
   });
 
-  for (let i = 0; i < plyCount; i += 2) {
+  for (let i = 0; i < history.length; i += 2) {
     const first = history[i];
-    const second = history[i + 1];
     if (!first) continue;
-
-    const row = document.createElement('li');
-    row.className = 'history-row';
-
-    const num = document.createElement('span');
-    num.className = 'history-turn-num';
-    num.textContent = `${Math.floor(i / 2) + 1}.`;
-
-    const firstBtn = buildMoveButton(first, getCallbacks);
-    refs.moveButtons.set(first.ply, firstBtn);
-
-    let secondEl: HTMLElement;
-    if (second) {
-      const secondBtn = buildMoveButton(second, getCallbacks);
-      refs.moveButtons.set(second.ply, secondBtn);
-      secondEl = secondBtn;
-    } else {
-      const placeholder = document.createElement('span');
-      placeholder.className = 'history-move-placeholder';
-      placeholder.textContent = '—';
-      placeholder.setAttribute('aria-hidden', 'true');
-      secondEl = placeholder;
-    }
-
-    row.append(num, firstBtn, secondEl);
-    list.appendChild(row);
+    list.appendChild(buildHistoryRow(Math.floor(i / 2) + 1, first, history[i + 1], refs));
   }
 
   refs.listEl = list;
@@ -315,11 +334,6 @@ export function createHistoryPanel(getCallbacks: () => HistoryPanelCallbacks): H
   const toolbar = document.createElement('div');
   toolbar.className = 'history-toolbar';
 
-  const transportGroup = document.createElement('div');
-  transportGroup.className = 'history-btn-group';
-  transportGroup.setAttribute('role', 'group');
-  transportGroup.setAttribute('aria-label', 'Replay controls');
-
   const startButton = createActionButton('Start', 'replay-start', 'Go to start of game', () =>
     getCallbacks().onSelectReplayPly(0),
   );
@@ -332,13 +346,6 @@ export function createHistoryPanel(getCallbacks: () => HistoryPanelCallbacks): H
   const liveButton = createActionButton('Live', 'replay-live', 'Return to live game', () =>
     getCallbacks().onExitReplay(),
   );
-  transportGroup.append(startButton, prevButton, nextButton, liveButton);
-
-  const transcriptGroup = document.createElement('div');
-  transcriptGroup.className = 'history-btn-group';
-  transcriptGroup.setAttribute('role', 'group');
-  transcriptGroup.setAttribute('aria-label', 'Transcript actions');
-
   const copyButton = createActionButton('Copy', 'copy-transcript', 'Copy move transcript', () =>
     triggerCopy(refs, getCallbacks),
   );
@@ -348,9 +355,11 @@ export function createHistoryPanel(getCallbacks: () => HistoryPanelCallbacks): H
     'Export move transcript',
     () => getCallbacks().onExportTranscript(),
   );
-  transcriptGroup.append(copyButton, exportButton);
 
-  toolbar.append(transportGroup, transcriptGroup);
+  toolbar.append(
+    createButtonGroup('Replay controls', [startButton, prevButton, nextButton, liveButton]),
+    createButtonGroup('Transcript actions', [copyButton, exportButton]),
+  );
   header.append(heading, toolbar);
 
   const copyStatus = document.createElement('span');
@@ -373,6 +382,7 @@ export function createHistoryPanel(getCallbacks: () => HistoryPanelCallbacks): H
     exportButton,
     copyStatus,
     body,
+    getCallbacks,
     lastHistory: null,
     lastStartingPlayer: null,
     lastState: null,
@@ -384,15 +394,10 @@ export function createHistoryPanel(getCallbacks: () => HistoryPanelCallbacks): H
     copyToken: 0,
   };
 
-  // Store callback getter on the element-scoped closure via rebuild helper when updating
-  CALLBACK_GETTERS.set(refs, getCallbacks);
   return refs;
 }
 
-const CALLBACK_GETTERS = new WeakMap<HistoryPanelRefs, () => HistoryPanelCallbacks>();
-
 export function updateHistoryPanel(refs: HistoryPanelRefs, state: HistoryPanelState): void {
-  const getCallbacks = CALLBACK_GETTERS.get(refs);
   const total = state.history.length;
   const isAtStart = total === 0 || state.replayPly === 0;
 
@@ -411,8 +416,8 @@ export function updateHistoryPanel(refs: HistoryPanelRefs, state: HistoryPanelSt
   const historyChanged =
     refs.lastHistory !== state.history || refs.lastStartingPlayer !== state.startingPlayer;
 
-  if (historyChanged && getCallbacks) {
-    rebuildHistoryBody(refs, state.history, state.startingPlayer, getCallbacks);
+  if (historyChanged) {
+    rebuildHistoryBody(refs, state.history, state.startingPlayer);
     refs.lastHistory = state.history;
     refs.lastStartingPlayer = state.startingPlayer;
   }
