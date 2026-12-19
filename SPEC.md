@@ -40,7 +40,8 @@ Build a clean, aesthetic, playable **Nine Men's Morris** web game hosted on **Gi
      - A keyboard-accessible header **Hint** button (`data-action="hint"`, enabled on active Human turns) runs an independent-strength minimax search (`computeHint` in `src/engine/ai.ts`, depth 4 / ≤ 350ms regardless of Machine difficulty) to highlight the suggested `place`, `move`/`fly`, or `capture` directly on the board SVG (`.hint-layer`), display its algebraic notation in the status prompt (`Suggested: place at d7`, `Suggested: move d7–d6`, `Suggested: fly d7–e4`, `Suggested: capture ×b6`), and refine the Advantage Bar with the search score (silent, non-auto-playing, auto-cleared on move/Undo/New Game).
      - An always-visible, CSP-safe SVG **Advantage Bar** (`role="meter"`, zero inline `style=` attributes) above the board updates in place after every move, Undo, and New Game using `evaluatePosition` (Human-perspective smooth sigmoid mapped to `0–100%`, with `Even`, `You +X.X`, `Machine +X.X`, `Winning`, and terminal outcome readouts).
    - **Board Coordinate Labels**: Algebraic `7`–`1` (left edge) and `a`–`g` (bottom edge) SVG labels rendered inside the `600×600` viewBox (`aria-hidden="true"`, derived from `src/engine/board.ts` axis constants, WCAG AA across all 4 themes) connect Move History and Hint notation directly to the board. Visible by default, toggled in place via a keyboard-accessible header **Coords** button (`data-action="toggle-coords"`, `aria-pressed`) without rebuilding the board arena or disrupting focus, and persisted in `localStorage` (`nine-men-morris:show-coordinates`).
-   - **Status, Controls & Move History**: Compact header/panel displaying current turn, current phase/prompt (e.g., *"Your turn — place a piece"*, *"Mill! Choose a machine piece to remove"*, *"Machine is thinking..."*), difficulty selector, **First: You | Machine** selector (applied on next New Game), **Theme** selector (**Warm Stone**, **Dark**, **Classic Wood**, **Slate** — applied immediately via `data-theme`, persisted in `localStorage`, defaulting to Dark when OS `prefers-color-scheme: dark` matches), **Sound / Muted** toggle (persisted in `localStorage`), **Coords** toggle (persisted in `localStorage`), **Hint** button, **Undo** button (rewinding to the Human's previous decision point across normal turns, pending capture, Machine thinking, and gameOver), New Game button, and a scrollable algebraic **Move History** panel (`d7`, `d7 ×g4`, `d7–d6`, `d7–d6 ×g4`) below the board.
+   - **Interactive Move History Replay & Transcript Export**: Clicking any move in the algebraic **Move History** panel (`<button data-ply>`), using the persistent transport controls (**Start**, **Prev**, **Next**, **Live**), or scrubbing with keyboard shortcuts (`ArrowLeft`/`ArrowUp`, `ArrowRight`/`ArrowDown`, `Home`, `End`, `Escape` inside `.history-list`; scoped `ArrowLeft`/`ArrowRight`/`Home`/`End`/`Escape` at the app root) enters a read-only replay view (`data-replay="active"`) backed by an immutable per-ply `timeline` in `GameController`. Replay highlights last-move markers for both Human and Machine moves, updates the Advantage Bar and status banner for the inspected ply, suppresses piece motion animations and sound effects, preserves live game state (letting scheduled Machine turns finish cleanly in the background), and exits to live on **Live**, `Esc`, **Undo**, or **New Game**. **Copy** (with `aria-live="polite"` confirmation and CSP-safe `.sr-only` `<textarea>` fallback) and **Export** (`nine-men-morris-moves.txt` via guarded `Blob` download) always produce the full live game transcript via `formatTranscript`.
+   - **Status, Controls & Move History**: Compact header/panel displaying current turn, current phase/prompt (e.g., *"Your turn — place a piece"*, *"Mill! Choose a machine piece to remove"*, *"Machine is thinking..."*), difficulty selector, **First: You | Machine** selector (applied on next New Game), **Theme** selector (**Warm Stone**, **Dark**, **Classic Wood**, **Slate** — applied immediately via `data-theme`, persisted in `localStorage`, defaulting to Dark when OS `prefers-color-scheme: dark` matches), **Sound / Muted** toggle (persisted in `localStorage`), **Coords** toggle (persisted in `localStorage`), **Hint** button, **Undo** button (rewinding to the Human's previous decision point across normal turns, pending capture, Machine thinking, and gameOver), New Game button, and an interactive, scrollable algebraic **Move History** panel (`d7`, `d7 ×g4`, `d7–d6`, `d7–d6 ×g4`) below the board.
 
 4. **Nix Flake Development Environment & GitHub Pages Deployment**
    - `flake.nix` provides a reproducible `devShell` (`nix develop`) pinned to `nixos-26.11` with Node.js 24 LTS and git.
@@ -121,26 +122,29 @@ nine-men-morris/
 │   │   ├── board.ts           # 24-node graph, adjacency list, 16 mill lines, SVG coordinates
 │   │   ├── types.ts           # Core immutable game state, move & history types
 │   │   ├── rules.ts           # Pure rules engine: legal moves, mills, captures, win/draw
-│   │   ├── notation.ts        # Pure algebraic move notation formatter (a1–g7)
+│   │   ├── notation.ts        # Pure algebraic move notation & full-game transcript formatter (a1–g7)
 │   │   └── ai.ts              # Easy / Medium / Hard AI (minimax + alpha-beta), position evaluation & hint search
 │   └── ui/
-│       ├── renderer.ts        # SVG board renderer, coordinate labels, Advantage Bar, piece trays, move/hint/legal highlights, animations
+│       ├── renderer.ts        # SVG board renderer, coordinate labels, Advantage Bar, piece trays, move/hint/legal/replay highlights, animations, root shortcuts
 │       ├── controls.ts        # Header top-bar controls (difficulty, first player, theme, mute, coords, hint, undo, new game)
 │       ├── coordinates.ts     # Board coordinate label visibility preference & localStorage persistence
-│       ├── historyPanel.ts    # Scrollable algebraic move history panel
+│       ├── historyPanel.ts    # Persistent interactive Move History panel with replay transport, Copy/Export & keyboard scrubbing
 │       ├── sound.ts           # Web Audio synthesizer (8 cues), lazy AudioContext unlock & mute persistence
 │       ├── theme.ts           # Theme catalog (Warm Stone, Dark, Classic Wood, Slate), persistence & OS fallback
-│       └── controller.ts      # User interaction, selection, theme/firstPlayer/mute/coords state, undo/history stack, async AI turns
+│       ├── transcript.ts      # Guarded browser clipboard copy (.sr-only fallback) and Blob file export helpers
+│       └── controller.ts      # User interaction, selection, theme/firstPlayer/mute/coords state, per-ply replay timeline, undo/history stack, async AI turns
 └── tests/
     ├── board.test.ts          # Graph symmetry, adjacency, mill definitions, coordinate axis alignment
     ├── rules.test.ts          # Placement, movement, flying, mill/capture edge cases, win/draw, startingPlayer
-    ├── notation.test.ts       # Pure algebraic notation formatting
+    ├── notation.test.ts       # Pure algebraic notation & transcript formatting
     ├── ai.test.ts             # Legal move generation, mill capture priority, difficulty bounds & latency
-    ├── controller.test.ts     # Interactive flows, firstPlayer/theme/mute/coords preferences, sound triggers, undo & history stack
+    ├── controller.test.ts     # Interactive flows, firstPlayer/theme/mute/coords preferences, sound triggers, replay timeline, undo & history stack
     ├── coordinates.test.ts    # Board coordinate preference localStorage persistence & fallback guards
-    ├── renderer.test.ts       # happy-dom DOM tests: a11y, keyboard nav, focus restoration, theme/mute/coords controls, history panel
+    ├── historyPanel.test.ts   # happy-dom tests: transport controls, Copy/Export aria-live feedback, in-place replay updates, list keyboard nav
+    ├── renderer.test.ts       # happy-dom DOM tests: a11y, keyboard nav, focus restoration, replay board mode, theme/mute/coords controls, root shortcuts
     ├── sound.test.ts          # Web Audio synthesis, gain/delay bounds, mute persistence, fallback guards
-    └── theme.test.ts          # Theme validation, localStorage persistence, prefers-color-scheme fallback
+    ├── theme.test.ts          # Theme validation, localStorage persistence, prefers-color-scheme fallback
+    └── transcript.test.ts     # happy-dom tests: Clipboard API, .sr-only fallback, Blob download & guarded failures
 ```
 
 ---

@@ -60,13 +60,13 @@ src/engine/notation.ts (TranscriptOptions, formatTranscript)
 
 ### Phase 3: Spec Closure & Final Verification
 
-- [ ] Task 5: Fold Interactive Move History Replay into `SPEC.md`, mark `spec/SPEC-history-replay.md` `Status: implemented`, check off **Interactive Move History Replay** in `spec/BACKLOG.md`, and run full verification (`npm run typecheck && npm run lint && npm test -- --coverage && npm run build`)
+- [x] Task 5: Fold Interactive Move History Replay into `SPEC.md`, mark `spec/SPEC-history-replay.md` `Status: implemented`, check off **Interactive Move History Replay** in `spec/BACKLOG.md`, and run full verification (`npm run typecheck && npm run lint && npm test -- --coverage && npm run build`)
 
 ### Checkpoint: Complete
 
-- [ ] All acceptance criteria in `spec/SPEC-history-replay.md` satisfied
-- [ ] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
-- [ ] Ready for human review
+- [x] All acceptance criteria in `spec/SPEC-history-replay.md` satisfied
+- [x] `npm run typecheck`, `npm run lint`, `npm test -- --coverage`, and `npm run build` pass cleanly
+- [x] Ready for human review
 
 ## Risks and Mitigations
 

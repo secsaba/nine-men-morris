@@ -1,6 +1,6 @@
 # Spec Delta: Interactive Move History Replay
 
-Status: draft
+Status: implemented
 
 ## Objective
 
